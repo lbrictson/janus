@@ -2,13 +2,19 @@ package pkg
 
 import (
 	"context"
+	"crypto/rand"
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"html/template"
 	"io"
 	"io/fs"
 	"log/slog"
+	"net/http"
 	"os"
+	"path/filepath"
+	"strings"
+	"time"
 
 	"github.com/gorilla/sessions"
 	"github.com/labstack/echo-contrib/session"
@@ -20,6 +26,54 @@ import (
 )
 
 var sessionName = "janus"
+
+// The SSO session only has to live for the length of a login handshake
+const ssoSessionDir = "tmp/sessions"
+const ssoSessionMaxAge = 1 * time.Hour
+
+// newSSOState returns an unguessable OAuth state value
+func newSSOState(_ *http.Request) string {
+	nonce := make([]byte, 64)
+	if _, err := io.ReadFull(rand.Reader, nonce); err != nil {
+		panic("source of randomness unavailable: " + err.Error())
+	}
+	return base64.URLEncoding.EncodeToString(nonce)
+}
+
+// cleanStaleSSOSessions removes SSO session files left behind by logins that were never completed
+func cleanStaleSSOSessions(dir string, maxAge time.Duration) (int, error) {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return 0, err
+	}
+	removed := 0
+	cutoff := time.Now().Add(-maxAge)
+	for _, entry := range entries {
+		if entry.IsDir() || !strings.HasPrefix(entry.Name(), "session_") {
+			continue
+		}
+		info, err := entry.Info()
+		if err != nil || info.ModTime().After(cutoff) {
+			continue
+		}
+		if err := os.Remove(filepath.Join(dir, entry.Name())); err == nil {
+			removed++
+		}
+	}
+	return removed, nil
+}
+
+func runSSOSessionCleaner(dir string, maxAge time.Duration) {
+	for {
+		removed, err := cleanStaleSSOSessions(dir, maxAge)
+		if err != nil {
+			slog.Error("failed to clean stale SSO sessions", "error", err)
+		} else if removed > 0 {
+			slog.Info("removed stale SSO sessions", "count", removed)
+		}
+		time.Sleep(15 * time.Minute)
+	}
+}
 
 func RunServer(config *Config, db *ent.Client) {
 	sessionName = config.SessionName
@@ -132,15 +186,19 @@ func RunServer(config *Config, db *ent.Client) {
 	apiV1.PUT("/project/:id", apiUpdateProject(db))
 	// Configure SSO
 	key := authC.SessionKey
-	maxAge := 8640 * 3 // 3 days
-	os.MkdirAll("tmp/sessions", 0755)
-	store := sessions.NewFilesystemStore("tmp/sessions", key)
+	if err := os.MkdirAll(ssoSessionDir, 0700); err != nil {
+		slog.Error("failed to create SSO session directory, SSO logins will fail", "error", err)
+	}
+	store := sessions.NewFilesystemStore(ssoSessionDir, key)
 	store.MaxLength(65536) // server-side file store; an Entra access token alone can exceed 8Kb once encoded
-	store.MaxAge(maxAge)
+	store.MaxAge(int(ssoSessionMaxAge.Seconds()))
 	store.Options.Path = "/"
 	store.Options.HttpOnly = true
 	store.Options.Secure = true
 	gothic.Store = store
+	// Never take the OAuth state from the request, the default lets a caller pick its value and size
+	gothic.SetState = newSSOState
+	go runSSOSessionCleaner(ssoSessionDir, ssoSessionMaxAge)
 	if authC.EnableSSO {
 		err = wireSSOConnection(db, config)
 		if err != nil {
