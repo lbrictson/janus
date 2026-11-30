@@ -59,6 +59,17 @@ func loginForm(db *ent.Client, config *Config) echo.HandlerFunc {
 			Email    string `form:"email"`
 			Password string `form:"password"`
 		}
+		authConfig, err := getAuthConfig(c.Request().Context(), db)
+		if err != nil {
+			slog.Error("error getting auth config", "error", err)
+			return renderErrorPage(c, "Internal server error", http.StatusInternalServerError)
+		}
+		// Only enforced while SSO is on, so the setting can never lock every user out
+		if authConfig.DisablePasswordLogin && authConfig.EnableSSO {
+			loginFailures.Inc()
+			slog.Warn("password login attempted while password login is disabled")
+			return renderErrorPage(c, "Password login is disabled, sign in with single sign-on", http.StatusForbidden)
+		}
 		var form Form
 		if err := c.Bind(&form); err != nil {
 			return renderErrorPage(c, "Invalid form data, email and password are required", http.StatusUnauthorized)

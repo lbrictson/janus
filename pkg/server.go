@@ -151,7 +151,7 @@ func RunServer(config *Config, db *ent.Client) {
 	authenticatedRoutes.GET("/projects/:project_id/jobs/:job_id/run", renderRunJobView(db))
 	authenticatedRoutes.POST("/projects/:project_id/jobs/:job_id/run", formRunJob(db, *config))
 	authenticatedRoutes.GET("/projects/:project_id/jobs/:job_id/run/:history_id", renderJobHistorySingleItemView(db))
-	authenticatedRoutes.GET("/htmx/job/history/:history_id/output", htmxJobHistoryOutput())
+	authenticatedRoutes.GET("/htmx/job/history/:history_id/output", htmxJobHistoryOutput(db))
 	authenticatedRoutes.GET("/projects/:project_id/jobs/:job_id/history", renderJobHistoryView(db))
 	adminRequired.GET("/projects/:project_id/edit", renderEditProjectPage(db))
 	adminRequired.POST("/projects/:project_id/edit", formEditProject(db))
@@ -181,9 +181,9 @@ func RunServer(config *Config, db *ent.Client) {
 	// Project API
 	apiV1.GET("/project", apiGetProjects(db))
 	apiV1.GET("/project/:id", apiGetProject(db))
-	apiV1.POST("/project", apiCreateProject(db))
-	apiV1.DELETE("/project/:id", apiDeleteProject(db))
-	apiV1.PUT("/project/:id", apiUpdateProject(db))
+	apiV1.POST("/project", apiCreateProject(db), middlewareAPIAdminRequired)
+	apiV1.DELETE("/project/:id", apiDeleteProject(db), middlewareAPIAdminRequired)
+	apiV1.PUT("/project/:id", apiUpdateProject(db), middlewareAPIAdminRequired)
 	// Configure SSO
 	key := authC.SessionKey
 	if err := os.MkdirAll(ssoSessionDir, 0700); err != nil {

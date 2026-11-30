@@ -82,6 +82,16 @@ func middlewareAPIAuthRequired(next echo.HandlerFunc) echo.HandlerFunc {
 	}
 }
 
+// middlewareAPIAdminRequired must run after middlewareAPIAuthRequired
+func middlewareAPIAdminRequired(next echo.HandlerFunc) echo.HandlerFunc {
+	return func(c echo.Context) error {
+		if role, _ := c.Get("globalRole").(string); role != "admin" {
+			return c.JSON(http.StatusForbidden, APIError{ErrorMessage: "Admin permissions required"})
+		}
+		return next(c)
+	}
+}
+
 func middlewareMustBeLoggedIn(next echo.HandlerFunc) echo.HandlerFunc {
 	return func(c echo.Context) error {
 		s, err := getSession(c)

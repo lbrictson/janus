@@ -700,12 +700,23 @@ func renderJobHistorySingleItemView(db *ent.Client) echo.HandlerFunc {
 	}
 }
 
-func htmxJobHistoryOutput() echo.HandlerFunc {
+func htmxJobHistoryOutput(db *ent.Client) echo.HandlerFunc {
 	return func(c echo.Context) error {
+		self, err := getSelf(c, db)
+		if err != nil {
+			return renderErrorPage(c, "Error getting current user", http.StatusInternalServerError)
+		}
 		historyID := c.Param("history_id")
 		historyIDInt, err := strconv.Atoi(historyID)
 		if err != nil {
 			return renderErrorPage(c, "Error converting history ID to integer", http.StatusBadRequest)
+		}
+		h, err := db.JobHistory.Query().Where(jobhistory.IDEQ(historyIDInt)).WithProject().Only(c.Request().Context())
+		if err != nil {
+			return renderErrorPage(c, "Error getting job history from database", http.StatusInternalServerError)
+		}
+		if h.Edges.Project == nil || !canUserViewProject(db, self.ID, h.Edges.Project.ID) {
+			return renderErrorPage(c, "You do not have permission to view this job history", http.StatusForbidden)
 		}
 		// Output is only held in memory while the job is running
 		output, ok := getJobOutput(historyIDInt)
