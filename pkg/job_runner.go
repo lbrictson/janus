@@ -20,7 +20,39 @@ import (
 	"github.com/lbrictson/janus/pkg/notification_sender"
 )
 
+// runningJobOutputs holds the output of jobs that are still running, keyed by history ID.
+// Job goroutines write to it while HTTP handlers read it, so only touch it through the helpers below.
 var runningJobOutputs = make(map[int][]string)
+var runningJobOutputsLock = &sync.RWMutex{}
+
+func startJobOutput(historyID int) {
+	runningJobOutputsLock.Lock()
+	defer runningJobOutputsLock.Unlock()
+	runningJobOutputs[historyID] = []string{}
+}
+
+func appendJobOutput(historyID int, line string) {
+	runningJobOutputsLock.Lock()
+	defer runningJobOutputsLock.Unlock()
+	runningJobOutputs[historyID] = append(runningJobOutputs[historyID], line)
+}
+
+// getJobOutput returns the output collected so far and whether the job is still tracked as running
+func getJobOutput(historyID int) (string, bool) {
+	runningJobOutputsLock.RLock()
+	defer runningJobOutputsLock.RUnlock()
+	lines, ok := runningJobOutputs[historyID]
+	if !ok {
+		return "", false
+	}
+	return strings.Join(lines, "\n"), true
+}
+
+func removeJobOutput(historyID int) {
+	runningJobOutputsLock.Lock()
+	defer runningJobOutputsLock.Unlock()
+	delete(runningJobOutputs, historyID)
+}
 
 type JobRuntimeArg struct {
 	Name      string
@@ -125,9 +157,6 @@ func runJob(db *ent.Client, job *ent.Job, history *ent.JobHistory, argValues []J
 		}
 	}
 	totalJobRuns.Inc()
-	if runningJobOutputs == nil {
-		runningJobOutputs = make(map[int][]string)
-	}
 	// We need to gather any notification channels this job needs
 	startChannels := []*ent.NotificationChannel{}
 	failChannels := []*ent.NotificationChannel{}
@@ -174,7 +203,7 @@ func runJob(db *ent.Client, job *ent.Job, history *ent.JobHistory, argValues []J
 		SetParameters(params).
 		Save(context.Background())
 	historyID := history.ID
-	runningJobOutputs[historyID] = []string{}
+	startJobOutput(historyID)
 	script := injectSecretsIntoScript(job.Script, availableSecrets)
 	args := make(map[string]string)
 	for _, arg := range argValues {
@@ -215,7 +244,7 @@ func runJob(db *ent.Client, job *ent.Job, history *ent.JobHistory, argValues []J
 	statusCode, err := executeScript(scriptCtx, script, historyID, envVars, hiddenValues, fileBytes)
 	duration := time.Since(start)
 	if err != nil {
-		o := strings.Join(runningJobOutputs[historyID], "\n")
+		o, _ := getJobOutput(historyID)
 		// Set the history as failed
 		if err == context.DeadlineExceeded {
 			err = fmt.Errorf("timeout after %d seconds", job.TimeoutSeconds)
@@ -246,7 +275,7 @@ func runJob(db *ent.Client, job *ent.Job, history *ent.JobHistory, argValues []J
 			})
 		}
 	} else {
-		o := strings.Join(runningJobOutputs[historyID], "\n")
+		o, _ := getJobOutput(historyID)
 		// Set the history as successful
 		db.JobHistory.Update().Where(jobhistory.IDEQ(historyID)).
 			SetStatus("success").
@@ -271,7 +300,7 @@ func runJob(db *ent.Client, job *ent.Job, history *ent.JobHistory, argValues []J
 		}
 	}
 	// Remove job from output
-	delete(runningJobOutputs, historyID)
+	removeJobOutput(historyID)
 	return statusCode, err
 }
 
@@ -498,14 +527,10 @@ func insertOutput(
 	output ScriptOutput,
 	hiddenValues []string,
 ) error {
-	// Check if job id is in the map
-	if _, ok := runningJobOutputs[output.ID]; !ok {
-		runningJobOutputs[output.ID] = []string{}
-	}
 	cleanedString := output.Line
 	for _, v := range hiddenValues {
 		cleanedString = strings.ReplaceAll(cleanedString, v, "****")
 	}
-	runningJobOutputs[output.ID] = append(runningJobOutputs[output.ID], cleanedString)
+	appendJobOutput(output.ID, cleanedString)
 	return nil
 }
