@@ -689,15 +689,8 @@ func renderJobHistorySingleItemView(db *ent.Client) echo.HandlerFunc {
 		if h.Status == "running" {
 			realTimeOutput = true
 		}
-		// Check if output is in the runningJobOutputs map
-		if runningJobOutputs == nil {
-			runningJobOutputs = make(map[int][]string)
-		}
-		_, ok := runningJobOutputs[h.ID]
-		output := ""
-		if ok {
-			output = strings.Join(runningJobOutputs[h.ID], "\n")
-		}
+		// Output is only held in memory while the job is running
+		output, _ := getJobOutput(h.ID)
 		return c.Render(http.StatusOK, "job-history-single", map[string]any{
 			"History":        h,
 			"Output":         output,
@@ -707,22 +700,27 @@ func renderJobHistorySingleItemView(db *ent.Client) echo.HandlerFunc {
 	}
 }
 
-func htmxJobHistoryOutput() echo.HandlerFunc {
+func htmxJobHistoryOutput(db *ent.Client) echo.HandlerFunc {
 	return func(c echo.Context) error {
+		self, err := getSelf(c, db)
+		if err != nil {
+			return renderErrorPage(c, "Error getting current user", http.StatusInternalServerError)
+		}
 		historyID := c.Param("history_id")
 		historyIDInt, err := strconv.Atoi(historyID)
 		if err != nil {
 			return renderErrorPage(c, "Error converting history ID to integer", http.StatusBadRequest)
 		}
-		// Check if output is in the runningJobOutputs map
-		if runningJobOutputs == nil {
-			runningJobOutputs = make(map[int][]string)
+		h, err := db.JobHistory.Query().Where(jobhistory.IDEQ(historyIDInt)).WithProject().Only(c.Request().Context())
+		if err != nil {
+			return renderErrorPage(c, "Error getting job history from database", http.StatusInternalServerError)
 		}
-		_, ok := runningJobOutputs[historyIDInt]
-		output := ""
-		if ok {
-			output = strings.Join(runningJobOutputs[historyIDInt], "\n")
-		} else {
+		if h.Edges.Project == nil || !canUserViewProject(db, self.ID, h.Edges.Project.ID) {
+			return renderErrorPage(c, "You do not have permission to view this job history", http.StatusForbidden)
+		}
+		// Output is only held in memory while the job is running
+		output, ok := getJobOutput(historyIDInt)
+		if !ok {
 			c.Response().Header().Add("HX-Refresh", "true")
 			return c.String(http.StatusOK, "Reload the page to see the output")
 		}
