@@ -1,9 +1,11 @@
 package pkg
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"io"
+	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -1185,15 +1187,118 @@ func TestJobAPICancelsARunInProgress(t *testing.T) {
 	waitForRun(t, client, started.ID)
 }
 
-func TestJobAPIRefusesJobsThatNeedAFile(t *testing.T) {
+// apiMultipartCall calls an API handler as a user with a multipart/form-data body. fields
+// are form values, files maps a part name to the file's content.
+func apiMultipartCall(t *testing.T, handler echo.HandlerFunc, u *ent.User, id int, fields map[string]string, files map[string]string) (*httptest.ResponseRecorder, string) {
+	t.Helper()
+	var buf bytes.Buffer
+	w := multipart.NewWriter(&buf)
+	for name, value := range fields {
+		if err := w.WriteField(name, value); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for name, content := range files {
+		part, err := w.CreateFormFile(name, "upload.csv")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := part.Write([]byte(content)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := w.Close(); err != nil {
+		t.Fatal(err)
+	}
+	e := echo.New()
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/x", &buf)
+	req.Header.Set(echo.HeaderContentType, w.FormDataContentType())
+	rec := httptest.NewRecorder()
+	c := e.NewContext(req, rec)
+	c.Set("userID", u.ID)
+	c.Set("email", u.Email)
+	c.SetParamNames("id")
+	c.SetParamValues(strconv.Itoa(id))
+	if err := handler(c); err != nil {
+		t.Fatal(err)
+	}
+	return rec, rec.Body.String()
+}
+
+func TestJobAPIRunsAJobThatNeedsAFile(t *testing.T) {
 	client := openSeededTestDB(t, "apifile")
+	t.Chdir(t.TempDir())
 	ctx := context.Background()
 	j := createTestJob(t, client, "import")
-	client.Job.UpdateOne(j).SetRequiresFileUpload(true).ExecX(ctx)
+	client.Job.UpdateOne(j).
+		SetRequiresFileUpload(true).
+		SetScript("#!/bin/bash\necho \"importing into $JANUS_ARG_TABLE\"\ncat file\n").
+		SetArguments([]schema.JobArgument{{Name: "TABLE", Type: "string", DefaultValue: "users"}}).
+		ExecX(ctx)
 	member := createTestUser(t, client, "member@example.com", j.Edges.Project, "View")
-	rec, body := apiCall(t, apiRunJob(client, Config{}), member, http.MethodPost, j.ID, "", "")
-	if rec.Code != http.StatusBadRequest || !strings.Contains(body, "file upload") {
-		t.Errorf("status = %d body = %s, want a 400 that explains the file upload", rec.Code, body)
+
+	// Without a file the job cannot run, and the error says how to send one
+	rec, body := apiCall(t, apiRunJob(client, Config{}), member, http.MethodPost, j.ID, "", `{"arguments": {"TABLE": "orders"}}`)
+	if rec.Code != http.StatusBadRequest || !strings.Contains(body, "multipart/form-data") {
+		t.Errorf("JSON run: status = %d body = %s, want a 400 that explains how to send the file", rec.Code, body)
+	}
+	rec, body = apiMultipartCall(t, apiRunJob(client, Config{}), member, j.ID, map[string]string{"arguments": `{"TABLE": "orders"}`}, nil)
+	if rec.Code != http.StatusBadRequest || !strings.Contains(body, "needs a file") {
+		t.Errorf("multipart run without a file: status = %d body = %s, want a 400", rec.Code, body)
+	}
+
+	// Mistakes in the request are refused before anything runs
+	for name, tc := range map[string]struct {
+		fields map[string]string
+		files  map[string]string
+	}{
+		"misspelled file part":           {files: map[string]string{"upload": "a,b"}},
+		"unexpected field":               {fields: map[string]string{"TABLE": "orders"}, files: map[string]string{"file": "a,b"}},
+		"arguments that are not JSON":    {fields: map[string]string{"arguments": "TABLE=orders"}, files: map[string]string{"file": "a,b"}},
+		"argument the job does not have": {fields: map[string]string{"arguments": `{"TABLES": "orders"}`}, files: map[string]string{"file": "a,b"}},
+	} {
+		if rec, body := apiMultipartCall(t, apiRunJob(client, Config{}), member, j.ID, tc.fields, tc.files); rec.Code != http.StatusBadRequest {
+			t.Errorf("run with %s: status = %d body = %s, want %d", name, rec.Code, body, http.StatusBadRequest)
+		}
+	}
+	if got := len(runsOf(t, client, j)); got != 0 {
+		t.Fatalf("job has %d runs after only refused requests, want 0", got)
+	}
+
+	rec, body = apiMultipartCall(t, apiRunJob(client, Config{}), member, j.ID,
+		map[string]string{"arguments": `{"TABLE": "orders"}`},
+		map[string]string{"file": "id,total\n1,9.99\n"})
+	if rec.Code != http.StatusAccepted {
+		t.Fatalf("run: status = %d body = %s, want %d", rec.Code, body, http.StatusAccepted)
+	}
+	var started APIRun
+	if err := json.Unmarshal([]byte(body), &started); err != nil {
+		t.Fatal(err)
+	}
+	if finished := waitForRun(t, client, started.ID); finished.Status != "success" || finished.Output != "importing into orders\nid,total\n1,9.99" {
+		t.Errorf("run status = %q output = %q, want success with the file's content", finished.Status, finished.Output)
+	}
+
+	// Arguments may be left out of a multipart request, they take their defaults
+	rec, body = apiMultipartCall(t, apiRunJob(client, Config{}), member, j.ID, nil, map[string]string{"file": "x"})
+	if rec.Code != http.StatusAccepted {
+		t.Fatalf("run with defaults: status = %d body = %s, want %d", rec.Code, body, http.StatusAccepted)
+	}
+	if err := json.Unmarshal([]byte(body), &started); err != nil {
+		t.Fatal(err)
+	}
+	if finished := waitForRun(t, client, started.ID); !strings.HasPrefix(finished.Output, "importing into users") {
+		t.Errorf("run output = %q, want the default table", finished.Output)
+	}
+}
+
+func TestJobAPIRefusesAFileForAJobThatTakesNone(t *testing.T) {
+	client := openSeededTestDB(t, "apinofile")
+	j := createTestJob(t, client, "greet")
+	member := createTestUser(t, client, "member@example.com", j.Edges.Project, "View")
+	rec, body := apiMultipartCall(t, apiRunJob(client, Config{}), member, j.ID, nil, map[string]string{"file": "a,b"})
+	if rec.Code != http.StatusBadRequest || !strings.Contains(body, "does not take a file") {
+		t.Errorf("status = %d body = %s, want a 400 saying the job takes no file", rec.Code, body)
 	}
 	if got := len(runsOf(t, client, j)); got != 0 {
 		t.Errorf("job has %d runs, want 0", got)

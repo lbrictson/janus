@@ -10,8 +10,17 @@ The timeout setting is the maximum amount of time a job can run before it is kil
 
 When enabled, this setting will require that a file be uploaded to the job before it can be run.  This is useful for jobs that require a file to be present before they can run.
 
-The file is always saved into the jobs working directory as "file".  It is up to your script to rename it to the file type 
-or parse it as is.  Allowing users to upload files can be a security risk, so be sure to validate the file before using it.
+The file is always saved into the job's working directory as `file`, so the script can read it as `./file`:
+
+```bash
+#!/bin/bash
+head -n 5 file
+```
+
+It is up to your script to rename it to the file type or parse it as is.  Allowing users to upload files can be a
+security risk, so be sure to validate the file before using it.
+
+A job that needs a file can also be run through the API, see [Jobs that need a file](../api.md#jobs-that-need-a-file).
 
 ### Allow Concurrent Runs
 

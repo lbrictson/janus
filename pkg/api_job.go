@@ -1,9 +1,12 @@
 package pkg
 
 import (
+	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/labstack/echo/v4"
@@ -218,7 +221,9 @@ func apiGetJob(db *ent.Client) echo.HandlerFunc {
 }
 
 // apiRunJob starts a run. The body is optional JSON: {"arguments": {"NAME": "value"}}.
-// It answers as soon as the run has started, poll the run to see how it ends.
+// A job that needs a file is run with a multipart/form-data body instead, see
+// readMultipartRunRequest. It answers as soon as the run has started, poll the run to see
+// how it ends.
 func apiRunJob(db *ent.Client, config Config) echo.HandlerFunc {
 	return func(c echo.Context) error {
 		type Body struct {
@@ -229,13 +234,24 @@ func apiRunJob(db *ent.Client, config Config) echo.HandlerFunc {
 			return nil
 		}
 		body := new(Body)
-		if c.Request().ContentLength != 0 {
+		var file []byte
+		hasFile := false
+		if isMultipartRequest(c) {
+			arguments, f, ok, err := readMultipartRunRequest(c)
+			if err != nil {
+				return c.JSON(http.StatusBadRequest, APIError{ErrorMessage: err.Error()})
+			}
+			body.Arguments, file, hasFile = arguments, f, ok
+		} else if c.Request().ContentLength != 0 {
 			if err := c.Bind(body); err != nil {
 				return c.JSON(http.StatusBadRequest, APIError{ErrorMessage: `invalid request body, expected JSON like {"arguments": {"NAME": "value"}}`})
 			}
 		}
-		if j.RequiresFileUpload {
-			return c.JSON(http.StatusBadRequest, APIError{ErrorMessage: "this job needs a file upload, which the API does not support. Run it from the web UI."})
+		if j.RequiresFileUpload && !hasFile {
+			return c.JSON(http.StatusBadRequest, APIError{ErrorMessage: `this job needs a file: send the request as multipart/form-data with the file in a part named "file"`})
+		}
+		if !j.RequiresFileUpload && hasFile {
+			return c.JSON(http.StatusBadRequest, APIError{ErrorMessage: "this job does not take a file"})
 		}
 		args, err := resolveRunArguments(j.Arguments, body.Arguments)
 		if err != nil {
@@ -247,6 +263,7 @@ func apiRunJob(db *ent.Client, config Config) echo.HandlerFunc {
 			ActorEmail: callerEmail,
 			ActorID:    callerID,
 			Arguments:  args,
+			File:       file,
 		})
 		if err != nil {
 			return c.JSON(http.StatusInternalServerError, APIError{ErrorMessage: "failed to start run"})
@@ -257,6 +274,51 @@ func apiRunJob(db *ent.Client, config Config) echo.HandlerFunc {
 		run.Parameters = apiParametersFromArgs(args)
 		return c.JSON(http.StatusAccepted, run)
 	}
+}
+
+func isMultipartRequest(c echo.Context) bool {
+	return strings.HasPrefix(c.Request().Header.Get(echo.HeaderContentType), echo.MIMEMultipartForm)
+}
+
+// readMultipartRunRequest reads a multipart/form-data run request. It may have two parts:
+// "arguments", the same JSON object of argument values a JSON body carries, and "file", the
+// file for a job that needs one. Any other part is refused, so a misspelled name is noticed.
+// hasFile says whether a file was sent, it may be empty.
+func readMultipartRunRequest(c echo.Context) (arguments map[string]string, file []byte, hasFile bool, err error) {
+	form, err := c.MultipartForm()
+	if err != nil {
+		return nil, nil, false, fmt.Errorf("invalid multipart/form-data body")
+	}
+	for name, values := range form.Value {
+		if name != "arguments" {
+			return nil, nil, false, fmt.Errorf(`unexpected form field %q, expected "arguments" and "file"`, name)
+		}
+		if len(values) != 1 {
+			return nil, nil, false, fmt.Errorf(`send "arguments" once`)
+		}
+		if err := json.Unmarshal([]byte(values[0]), &arguments); err != nil {
+			return nil, nil, false, fmt.Errorf(`invalid "arguments" field, expected JSON like {"NAME": "value"}`)
+		}
+	}
+	for name, files := range form.File {
+		if name != "file" {
+			return nil, nil, false, fmt.Errorf(`unexpected file %q, send the file in a part named "file"`, name)
+		}
+		if len(files) != 1 {
+			return nil, nil, false, fmt.Errorf("send one file, a job takes a single file")
+		}
+		src, err := files[0].Open()
+		if err != nil {
+			return nil, nil, false, fmt.Errorf("could not read the file")
+		}
+		defer src.Close()
+		file, err = io.ReadAll(src)
+		if err != nil {
+			return nil, nil, false, fmt.Errorf("could not read the file")
+		}
+		hasFile = true
+	}
+	return arguments, file, hasFile, nil
 }
 
 func apiParametersFromArgs(args []JobRuntimeArg) []APIRunParameter {
