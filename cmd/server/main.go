@@ -34,6 +34,9 @@ func main() {
 	if err := pkg.ExecuteSeeds(context.Background(), db); err != nil {
 		panic(fmt.Sprintf("failed to seed database with initial data: %v", err))
 	}
+	if err := pkg.FailInterruptedRuns(context.Background(), db); err != nil {
+		slog.Error("failed to close out runs interrupted by the last shutdown", "error", err)
+	}
 	if !c.DisableMetrics {
 		go pkg.RunMetricsListener(c.MetricsPort)
 	}

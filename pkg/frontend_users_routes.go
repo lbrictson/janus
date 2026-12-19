@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"net/http"
 	"strconv"
+	"strings"
 	"sync"
 )
 
@@ -60,6 +61,57 @@ func renderUsersPage(db *ent.Client) echo.HandlerFunc {
 	}
 }
 
+// editUserPageData gathers everything the edit user page shows. extra is merged in, for
+// example a success or error message from a form on that page.
+func editUserPageData(c echo.Context, db *ent.Client, id int, extra map[string]any) (map[string]any, error) {
+	u, err := db.User.Query().WithProjectUsers().Where(user.ID(id)).Only(c.Request().Context())
+	if err != nil {
+		return nil, err
+	}
+	type ProjectData struct {
+		ID     int
+		Name   string
+		Access string
+	}
+	projects, err := db.Project.Query().Order(ent.Desc(project.FieldName)).All(c.Request().Context())
+	if err != nil {
+		return nil, err
+	}
+	userPermissions, _, err := getUserProjectPermissions(db, id)
+	if err != nil {
+		return nil, err
+	}
+	projectData := make([]ProjectData, len(projects))
+	for i, p := range projects {
+		projectData[i] = ProjectData{
+			ID:     p.ID,
+			Name:   p.Name,
+			Access: "None",
+		}
+		if access, ok := userPermissions[p.ID]; ok {
+			projectData[i].Access = access
+		}
+	}
+	data := map[string]any{
+		"User":     u,
+		"Projects": projectData,
+	}
+	for k, v := range extra {
+		data[k] = v
+	}
+	return data, nil
+}
+
+// renderEditUser renders the edit user page with the user's current state
+func renderEditUser(c echo.Context, db *ent.Client, id int, status int, extra map[string]any) error {
+	data, err := editUserPageData(c, db, id, extra)
+	if err != nil {
+		slog.Error("failed to load user for edit page", "error", err)
+		return renderErrorPage(c, "failed to query user", http.StatusInternalServerError)
+	}
+	return c.Render(status, "edit-user", data)
+}
+
 func renderEditUserPage(db *ent.Client) echo.HandlerFunc {
 	return func(c echo.Context) error {
 		id, err := strconv.Atoi(c.Param("id"))
@@ -67,43 +119,7 @@ func renderEditUserPage(db *ent.Client) echo.HandlerFunc {
 			slog.Error("failed to parse user id", "error", err)
 			return renderErrorPage(c, "failed to parse user id", http.StatusBadRequest)
 		}
-		u, err := db.User.Query().WithProjectUsers().Where(user.ID(id)).Only(c.Request().Context())
-		if err != nil {
-			slog.Error("failed to query user for edit page", "error", err)
-			return renderErrorPage(c, "failed to query user", http.StatusInternalServerError)
-		}
-		type ProjectData struct {
-			ID     int
-			Name   string
-			Access string
-		}
-		projects, err := db.Project.Query().Order(ent.Desc(project.FieldName)).All(c.Request().Context())
-		if err != nil {
-			slog.Error("failed to query projects for edit page", "error", err)
-			return renderErrorPage(c, "failed to query projects", http.StatusInternalServerError)
-		}
-		projectData := make([]ProjectData, len(projects))
-		for i, p := range projects {
-			projectData[i] = ProjectData{
-				ID:     p.ID,
-				Name:   p.Name,
-				Access: "None",
-			}
-		}
-		userPermissions, _, err := getUserProjectPermissions(db, id)
-		if err != nil {
-			slog.Error("failed to get user permissions", "error", err)
-			return renderErrorPage(c, "failed to get user permissions", http.StatusInternalServerError)
-		}
-		for i, p := range projectData {
-			if access, ok := userPermissions[p.ID]; ok {
-				projectData[i].Access = access
-			}
-		}
-		return c.Render(http.StatusOK, "edit-user", map[string]any{
-			"User":     u,
-			"Projects": projectData,
-		})
+		return renderEditUser(c, db, id, http.StatusOK, nil)
 	}
 }
 
@@ -114,8 +130,7 @@ func formAdminEditUserSetNewPassword(db *ent.Client) echo.HandlerFunc {
 			slog.Error("failed to parse user id", "error", err)
 			return renderErrorPage(c, "failed to parse user id", http.StatusBadRequest)
 		}
-		u, err := db.User.Query().Where(user.ID(id)).Only(c.Request().Context())
-		if err != nil {
+		if _, err := db.User.Query().Where(user.ID(id)).Only(c.Request().Context()); err != nil {
 			slog.Error("failed to query user for password reset", "error", err)
 			return renderErrorPage(c, "failed to query user", http.StatusInternalServerError)
 		}
@@ -129,16 +144,10 @@ func formAdminEditUserSetNewPassword(db *ent.Client) echo.HandlerFunc {
 			return renderErrorPage(c, "failed to bind form", http.StatusBadRequest)
 		}
 		if form.Password != form.ConfirmPassword {
-			return c.Render(http.StatusBadRequest, "edit-user", map[string]any{
-				"User":  u,
-				"Error": "Passwords do not match",
-			})
+			return renderEditUser(c, db, id, http.StatusBadRequest, map[string]any{"Error": "Passwords do not match"})
 		}
-		if validatePassword(form.Password) != nil {
-			return c.Render(http.StatusBadRequest, "edit-user", map[string]any{
-				"User":  u,
-				"Error": "Password does not meet requirements",
-			})
+		if err := validatePassword(form.Password); err != nil {
+			return renderEditUser(c, db, id, http.StatusBadRequest, map[string]any{"Error": "Password does not meet requirements: " + err.Error()})
 		}
 		hashedPassword, err := hashAndSaltPassword(form.Password)
 		if err != nil {
@@ -151,10 +160,7 @@ func formAdminEditUserSetNewPassword(db *ent.Client) echo.HandlerFunc {
 			return renderErrorPage(c, "failed to update user password", http.StatusInternalServerError)
 		}
 		slog.Info("admin updated user password", "user_id", id, "admin_id", c.Get("userID"))
-		return c.Render(http.StatusOK, "edit-user", map[string]any{
-			"User":    u,
-			"Success": "Password updated",
-		})
+		return renderEditUser(c, db, id, http.StatusOK, map[string]any{"Success": "Password updated"})
 	}
 }
 
@@ -165,8 +171,7 @@ func formAdminSetUserRole(db *ent.Client) echo.HandlerFunc {
 			slog.Error("failed to parse user id", "error", err)
 			return renderErrorPage(c, "failed to parse user id", http.StatusBadRequest)
 		}
-		u, err := db.User.Query().Where(user.ID(id)).Only(c.Request().Context())
-		if err != nil {
+		if _, err := db.User.Query().Where(user.ID(id)).Only(c.Request().Context()); err != nil {
 			slog.Error("failed to query user for role change", "error", err)
 			return renderErrorPage(c, "failed to query user", http.StatusInternalServerError)
 		}
@@ -189,10 +194,7 @@ func formAdminSetUserRole(db *ent.Client) echo.HandlerFunc {
 		}
 		slog.Info("admin updated user role", "user_id", id, "admin_id", c.Get("userID"))
 		reloadAPIKeys(db)
-		return c.Render(http.StatusOK, "edit-user", map[string]any{
-			"User":    u,
-			"Success": "Role updated",
-		})
+		return renderEditUser(c, db, id, http.StatusOK, map[string]any{"Success": "Role updated"})
 	}
 }
 
@@ -212,9 +214,16 @@ func formCreateNewUser(db *ent.Client) echo.HandlerFunc {
 			slog.Error("failed to bind form", "error", err)
 			return renderErrorPage(c, "failed to bind form", http.StatusBadRequest)
 		}
-		if validatePassword(form.Password) != nil {
+		// Emails are looked up lower-cased at sign-in, so they have to be stored that way
+		form.Email = strings.ToLower(strings.TrimSpace(form.Email))
+		if form.Email == "" {
 			return c.Render(http.StatusBadRequest, "new-user", map[string]any{
-				"Error": "Password does not meet requirements",
+				"Error": "Email is required",
+			})
+		}
+		if err := validatePassword(form.Password); err != nil {
+			return c.Render(http.StatusBadRequest, "new-user", map[string]any{
+				"Error": "Password does not meet requirements: " + err.Error(),
 			})
 		}
 		hashedPassword, err := hashAndSaltPassword(form.Password)
@@ -281,6 +290,10 @@ func formUpdateUserPermissions(db *ent.Client) echo.HandlerFunc {
 			access := c.FormValue(strconv.Itoa(p.ID))
 			if access == "None" {
 				db.ProjectUser.Delete().Where(projectuser.HasUserWith(user.IDEQ(id)), projectuser.HasProjectWith(project.IDEQ(p.ID))).Exec(c.Request().Context())
+				continue
+			}
+			// A project the form said nothing about keeps the access it has
+			if access != "View" && access != "Edit" {
 				continue
 			}
 			if userPermissions[p.ID] != "None" {

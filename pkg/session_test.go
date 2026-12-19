@@ -58,7 +58,7 @@ func TestUnreadableSessionCookieStartsFreshSession(t *testing.T) {
 	e.Use(session.Middleware(store))
 	e.POST("/login", loginForm(client, &Config{}))
 	e.GET("/logout", destroySession)
-	e.GET("/private", func(c echo.Context) error { return c.String(http.StatusOK, "secret") }, middlewareMustBeLoggedIn)
+	e.GET("/private", func(c echo.Context) error { return c.String(http.StatusOK, "secret") }, middlewareMustBeLoggedIn(client))
 
 	serve := func(req *http.Request) *httptest.ResponseRecorder {
 		req.AddCookie(staleSessionCookie(t, u.ID))

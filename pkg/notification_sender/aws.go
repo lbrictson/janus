@@ -17,9 +17,11 @@ type AWSEvent struct {
 
 func SendEventBridgeNotification(input NewNotificationInput, AWSAccessKeyID string, AWSSecretAccessKey string, region string, eventBusName string, eventSource string, eventDetail string) error {
 	creds := credentials.NewStaticCredentialsProvider(AWSAccessKeyID, AWSSecretAccessKey, "")
+	ctx, cancel := context.WithTimeout(context.Background(), sendTimeout)
+	defer cancel()
 
 	// Load AWS configuration
-	cfg, err := config.LoadDefaultConfig(context.TODO(),
+	cfg, err := config.LoadDefaultConfig(ctx,
 		config.WithCredentialsProvider(creds),
 		config.WithRegion(region),
 	)
@@ -50,15 +52,17 @@ func SendEventBridgeNotification(input NewNotificationInput, AWSAccessKeyID stri
 		},
 	}
 
-	_, err = client.PutEvents(context.TODO(), i)
+	_, err = client.PutEvents(ctx, i)
 	return err
 }
 
 func SendSNSNotification(input NewNotificationInput, AWSAccessKeyID string, AWSSecretAccessKey string, region string, topicARN string) error {
 	creds := credentials.NewStaticCredentialsProvider(AWSAccessKeyID, AWSSecretAccessKey, "")
+	ctx, cancel := context.WithTimeout(context.Background(), sendTimeout)
+	defer cancel()
 
 	// Load AWS configuration
-	cfg, err := config.LoadDefaultConfig(context.TODO(),
+	cfg, err := config.LoadDefaultConfig(ctx,
 		config.WithCredentialsProvider(creds),
 		config.WithRegion(region),
 	)
@@ -83,7 +87,7 @@ func SendSNSNotification(input NewNotificationInput, AWSAccessKeyID string, AWSS
 	m := string(messageBytes)
 
 	// Publish message
-	_, err = client.Publish(context.TODO(), &sns.PublishInput{
+	_, err = client.Publish(ctx, &sns.PublishInput{
 		Message:  &m,
 		TopicArn: &topicARN,
 	})

@@ -84,6 +84,9 @@ func formProjectAddSecret(db *ent.Client) echo.HandlerFunc {
 		if err != nil {
 			return renderErrorPage(c, err.Error(), http.StatusBadRequest)
 		}
+		if value == "" {
+			return renderErrorPage(c, "Secret value is required", http.StatusBadRequest)
+		}
 		_, err = db.Secret.Create().
 			SetName(name).
 			SetValue(value).

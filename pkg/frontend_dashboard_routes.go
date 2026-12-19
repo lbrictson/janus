@@ -23,6 +23,11 @@ func renderDashboard(db *ent.Client) echo.HandlerFunc {
 			NumberOfJobs int
 			CanAccess    bool
 		}
+		// Resolved up front: a failure inside one of the goroutines below could not be turned into a response
+		self, err := getSelf(c, db)
+		if err != nil {
+			return c.Redirect(http.StatusFound, "/login")
+		}
 		allProjects, err := db.Project.Query().WithJobs().Order(ent.Desc(project.FieldName)).All(c.Request().Context())
 		if err != nil {
 			return c.Render(http.StatusInternalServerError, "dashboard", map[string]any{
@@ -78,7 +83,6 @@ func renderDashboard(db *ent.Client) echo.HandlerFunc {
 			wg.Done()
 		}()
 		go func() {
-			self, _ := getSelf(c, db)
 			userSpecificPermissions, _, _ = getUserProjectPermissions(db, self.ID)
 			wg.Done()
 		}()

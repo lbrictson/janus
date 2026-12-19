@@ -153,7 +153,7 @@ func apiDeleteProject(db *ent.Client) echo.HandlerFunc {
 		if err != nil {
 			return c.JSON(http.StatusBadRequest, APIError{ErrorMessage: fmt.Sprintf("invalid project id: %v", err)})
 		}
-		err = db.Project.DeleteOneID(idInt).Exec(c.Request().Context())
+		err = deleteProject(c.Request().Context(), db, idInt)
 		if err != nil {
 			return c.JSON(http.StatusInternalServerError, APIError{ErrorMessage: fmt.Sprintf("failed to delete project: %v", err)})
 		}

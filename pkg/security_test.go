@@ -8,8 +8,6 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/gorilla/sessions"
-	"github.com/labstack/echo-contrib/session"
 	"github.com/labstack/echo/v4"
 	"github.com/lbrictson/janus/ent"
 	"github.com/lbrictson/janus/ent/enttest"
@@ -181,13 +179,13 @@ func TestValidatePassword(t *testing.T) {
 		},
 		{
 			name:     "too long",
-			password: strings.Repeat("a", 129),
+			password: strings.Repeat("a", 73),
 			wantErr:  true,
-			errorMsg: "password must be at most 128 characters long",
+			errorMsg: "password must be at most 72 characters long",
 		},
 		{
-			name:     "exactly 128 characters",
-			password: strings.Repeat("a", 128),
+			name:     "exactly 72 characters",
+			password: strings.Repeat("a", 72),
 			wantErr:  false,
 		},
 	}
@@ -405,107 +403,6 @@ func TestMiddlewareAPIAuthRequired(t *testing.T) {
 				}
 				if capturedRole != tt.expectedRole {
 					t.Errorf("Expected role %s, got %s", tt.expectedRole, capturedRole)
-				}
-			}
-		})
-	}
-}
-
-func TestMiddlewareMustBeLoggedIn(t *testing.T) {
-	// Skip this test as it requires proper session middleware setup
-	// which is complex to mock properly in unit tests
-	t.Skip("Skipping session middleware test - requires integration test setup")
-
-	tests := []struct {
-		name           string
-		sessionValues  map[interface{}]interface{}
-		expectedStatus int
-		expectRedirect bool
-	}{
-		{
-			name: "valid session",
-			sessionValues: map[interface{}]interface{}{
-				"userID":     123,
-				"email":      "user@example.com",
-				"globalRole": "user",
-			},
-			expectedStatus: http.StatusOK,
-			expectRedirect: false,
-		},
-		{
-			name:           "no session",
-			sessionValues:  map[interface{}]interface{}{},
-			expectedStatus: http.StatusFound,
-			expectRedirect: true,
-		},
-		{
-			name: "missing userID",
-			sessionValues: map[interface{}]interface{}{
-				"email":      "user@example.com",
-				"globalRole": "user",
-			},
-			expectedStatus: http.StatusFound,
-			expectRedirect: true,
-		},
-		{
-			name: "nil userID",
-			sessionValues: map[interface{}]interface{}{
-				"userID":     nil,
-				"email":      "user@example.com",
-				"globalRole": "user",
-			},
-			expectedStatus: http.StatusFound,
-			expectRedirect: true,
-		},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			e := echo.New()
-			req := httptest.NewRequest(http.MethodGet, "/", nil)
-			rec := httptest.NewRecorder()
-			c := e.NewContext(req, rec)
-
-			// Setup session middleware with mock store
-			store := sessions.NewCookieStore([]byte("test-secret-key"))
-			e.Use(session.Middleware(store))
-
-			// Set session values
-			sess, _ := store.Get(req, "janus")
-			for k, v := range tt.sessionValues {
-				sess.Values[k] = v
-			}
-			sess.Save(req, rec)
-
-			// Update sessionName for test
-			originalSessionName := sessionName
-			sessionName = "janus"
-			defer func() { sessionName = originalSessionName }()
-
-			handler := middlewareMustBeLoggedIn(func(c echo.Context) error {
-				// Verify context values were set
-				if userID := c.Get("userID"); userID != tt.sessionValues["userID"] {
-					t.Errorf("userID not set correctly in context")
-				}
-				return c.NoContent(http.StatusOK)
-			})
-
-			err := handler(c)
-			if err != nil && !tt.expectRedirect {
-				t.Errorf("Handler returned unexpected error: %v", err)
-			}
-
-			if tt.expectRedirect {
-				if rec.Code != http.StatusFound {
-					t.Errorf("Expected redirect status %d, got %d", http.StatusFound, rec.Code)
-				}
-				location := rec.Header().Get("Location")
-				if location != "/login" {
-					t.Errorf("Expected redirect to /login, got %s", location)
-				}
-			} else {
-				if rec.Code != tt.expectedStatus {
-					t.Errorf("Expected status %d, got %d", tt.expectedStatus, rec.Code)
 				}
 			}
 		})

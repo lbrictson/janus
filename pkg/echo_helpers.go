@@ -8,6 +8,10 @@ import (
 )
 
 func getSelf(c echo.Context, db *ent.Client) (*ent.User, error) {
+	// middlewareMustBeLoggedIn has already loaded the user for this request
+	if u, ok := c.Get(contextKeyCurrentUser).(*ent.User); ok && u != nil {
+		return u, nil
+	}
 	i, ok := c.Get("userID").(int)
 	if !ok {
 		return nil, errors.New("failed to get userID from context")

@@ -20,6 +20,7 @@ import (
 	"github.com/gorilla/sessions"
 	"github.com/labstack/echo-contrib/session"
 	"github.com/labstack/echo/v4"
+	"github.com/labstack/echo/v4/middleware"
 	"github.com/lbrictson/janus/ent"
 	"github.com/lbrictson/janus/ent/job"
 	"github.com/lbrictson/janus/web"
@@ -95,14 +96,16 @@ func RunServer(config *Config, db *ent.Client) {
 	unauthenticated := e.Group("")
 	authenticatedRoutes := e.Group("")
 	adminRequired := e.Group("")
-	adminRequired.Use(middlewareMustBeLoggedIn, middlewareAdminRequired)
-	authenticatedRoutes.Use(middlewareMustBeLoggedIn)
+	adminRequired.Use(middlewareMustBeLoggedIn(db), middlewareAdminRequired)
+	authenticatedRoutes.Use(middlewareMustBeLoggedIn(db))
+	// A panic in a handler becomes a 500 for that request
+	e.Use(middleware.Recover())
 	e.Use(session.Middleware(sessions.NewCookieStore(authC.SessionKey)))
 	// Login pages
 	unauthenticated.GET("/login", loginPage(db, config))
 	unauthenticated.POST("/login", loginForm(db, config))
 	unauthenticated.GET("/auth/:provider/callback", completeSSOAuth(db))
-	unauthenticated.GET("/auth/:provider", startSSOAuth())
+	unauthenticated.GET("/auth/:provider", startSSOAuth(db))
 	unauthenticated.GET("/logout", destroySession)
 	// Dashboard pages
 	authenticatedRoutes.GET("/", renderDashboard(db))
@@ -200,11 +203,8 @@ func RunServer(config *Config, db *ent.Client) {
 	// Never take the OAuth state from the request, the default lets a caller pick its value and size
 	gothic.SetState = newSSOState
 	go runSSOSessionCleaner(ssoSessionDir, ssoSessionMaxAge)
-	if authC.EnableSSO {
-		err = wireSSOConnection(db, config)
-		if err != nil {
-			slog.Error("error wiring SSO connection", "error", err)
-		}
+	if err = wireSSOConnection(db, config); err != nil {
+		slog.Error("error wiring SSO connection", "error", err)
 	}
 	// Load all cron jobs
 	slog.Info("loading cron jobs")

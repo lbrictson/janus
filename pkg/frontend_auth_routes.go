@@ -141,8 +141,53 @@ func createNewSessionAndRedirect(c echo.Context, path string, u *ent.User) error
 	return c.Redirect(http.StatusFound, path)
 }
 
-func startSSOAuth() echo.HandlerFunc {
+// ssoEnabled reports whether single sign-on is currently switched on
+func ssoEnabled(c echo.Context, db *ent.Client) (*ent.AuthConfig, bool) {
+	authConfig, err := getAuthConfig(c.Request().Context(), db)
+	if err != nil {
+		slog.Error("error getting auth config", "error", err)
+		return nil, false
+	}
+	return authConfig, authConfig.EnableSSO
+}
+
+// parseAllowedDomains splits the comma separated list of email domains allowed to sign in with Google
+func parseAllowedDomains(raw string) []string {
+	domains := []string{}
+	for _, d := range strings.Split(raw, ",") {
+		d = strings.ToLower(strings.TrimSpace(d))
+		d = strings.TrimPrefix(d, "@")
+		if d != "" {
+			domains = append(domains, d)
+		}
+	}
+	return domains
+}
+
+// isEmailDomainAllowed reports whether an email address belongs to one of the allowed domains.
+// An empty list allows every domain.
+func isEmailDomainAllowed(email string, allowedDomains []string) bool {
+	if len(allowedDomains) == 0 {
+		return true
+	}
+	at := strings.LastIndex(email, "@")
+	if at < 0 {
+		return false
+	}
+	domain := strings.ToLower(email[at+1:])
+	for _, d := range allowedDomains {
+		if d == domain {
+			return true
+		}
+	}
+	return false
+}
+
+func startSSOAuth(db *ent.Client) echo.HandlerFunc {
 	return func(c echo.Context) error {
+		if _, ok := ssoEnabled(c, db); !ok {
+			return renderErrorPage(c, "Single sign-on is not enabled", http.StatusForbidden)
+		}
 		gothic.BeginAuthHandler(c.Response(), c.Request())
 		return nil
 	}
@@ -151,10 +196,23 @@ func startSSOAuth() echo.HandlerFunc {
 func completeSSOAuth(db *ent.Client) echo.HandlerFunc {
 	return func(c echo.Context) error {
 		ctx := c.Request().Context()
+		authConfig, ok := ssoEnabled(c, db)
+		if !ok {
+			return renderErrorPage(c, "Single sign-on is not enabled", http.StatusForbidden)
+		}
 		u, err := gothic.CompleteUserAuth(c.Response(), c.Request())
 		if err != nil {
 			slog.Error("error completing SSO auth", "error", err)
 			return renderErrorPage(c, "Error completing SSO auth", http.StatusInternalServerError)
+		}
+		if strings.TrimSpace(u.Email) == "" {
+			slog.Warn("SSO provider did not return an email address")
+			return renderErrorPage(c, "Your single sign-on account has no email address", http.StatusForbidden)
+		}
+		if authConfig.SSOProvider == "google" && !isEmailDomainAllowed(u.Email, parseAllowedDomains(authConfig.GoogleAllowedDomains)) {
+			loginFailures.Inc()
+			slog.Warn("google sign-in from a domain that is not allowed", "email", u.Email)
+			return renderErrorPage(c, "Your Google account's domain is not allowed to sign in", http.StatusForbidden)
 		}
 		existingUser, err := db.User.Query().WithProjectUsers().Where(user.EmailEqualFold(u.Email)).Only(ctx)
 		if err != nil {
@@ -193,6 +251,8 @@ func wireSSOConnection(db *ent.Client, config *Config) error {
 		slog.Error("error getting auth config", "error", err)
 		return err
 	}
+	// Start from nothing so a provider that was switched off or replaced stops working
+	goth.ClearProviders()
 	if authConfig.EnableSSO {
 		switch authConfig.SSOProvider {
 		case "google":

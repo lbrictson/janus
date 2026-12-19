@@ -36,14 +36,13 @@ func SendOutboundWebhookNotification(input NewNotificationInput, webhookURL stri
 		req.Header.Set(k, v)
 	}
 	req.Header.Set("Content-Type", "application/json")
-	client := &http.Client{}
-	resp, err := client.Do(req)
+	resp, err := httpClient.Do(req)
 	if err != nil {
 		return err
 	}
+	defer resp.Body.Close()
 	if resp.StatusCode != 204 && resp.StatusCode != 200 {
 		return fmt.Errorf("unexpected status code when sending outbound webhook: %v", resp.StatusCode)
 	}
-	defer resp.Body.Close()
 	return nil
 }
