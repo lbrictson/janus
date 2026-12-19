@@ -1,32 +1,49 @@
+/* Select2 (bootstrap-5 theme) in Janus colours; variables come from janus.css. */
 .select2-container--bootstrap-5 .select2-selection {
-    background-color: var(--dark-surface-lighter) !important;
-    border-color: var(--dark-border) !important;
-    color: var(--dark-text) !important;
+    background-color: var(--jn-bg) !important;
+    border-color: var(--jn-border-strong) !important;
+    border-radius: var(--jn-radius-sm) !important;
+    color: var(--jn-text) !important;
+}
+
+.select2-container--bootstrap-5.select2-container--focus .select2-selection,
+.select2-container--bootstrap-5.select2-container--open .select2-selection {
+    border-color: var(--jn-accent) !important;
+    box-shadow: 0 0 0 3px rgba(76, 194, 255, 0.18) !important;
 }
 
 .select2-container--bootstrap-5 .select2-selection--multiple .select2-selection__rendered .select2-selection__choice {
-    background-color: var(--dark-surface) !important;
-    border-color: var(--dark-border) !important;
-    color: var(--dark-text) !important;
+    background-color: var(--jn-surface-2) !important;
+    border-color: var(--jn-border-strong) !important;
+    color: var(--jn-text) !important;
+}
+
+.select2-container--bootstrap-5 .select2-selection--multiple .select2-selection__rendered .select2-selection__choice .select2-selection__choice__remove {
+    filter: invert(1) grayscale(1) brightness(1.4);
+}
+
+.select2-container--bootstrap-5 .select2-selection__placeholder {
+    color: var(--jn-text-3) !important;
 }
 
 .select2-container--bootstrap-5 .select2-dropdown {
-    background-color: var(--dark-surface) !important;
-    border-color: var(--dark-border) !important;
+    background-color: var(--jn-surface-2) !important;
+    border-color: var(--jn-border-strong) !important;
 }
 
 .select2-container--bootstrap-5 .select2-dropdown .select2-results__option {
-    color: var(--dark-text) !important;
+    color: var(--jn-text) !important;
 }
 
 .select2-container--bootstrap-5 .select2-dropdown .select2-results__option--highlighted {
-    background-color: var(--dark-surface-lighter) !important;
+    background-color: var(--jn-accent) !important;
+    color: var(--jn-accent-ink) !important;
 }
 
 .select2-container--bootstrap-5 .select2-dropdown .select2-results__option--selected {
-    background-color: var(--dark-primary) !important;
+    background-color: var(--jn-surface) !important;
 }
 
 .select2-container--bootstrap-5 .select2-selection--multiple .select2-search__field {
-    color: var(--dark-text) !important;
+    color: var(--jn-text) !important;
 }

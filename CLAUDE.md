@@ -113,6 +113,8 @@ Key configuration is done through environment variables (all prefixed with `JANU
 - **Job Execution**: Jobs are bash scripts executed via `os/exec`, with output captured and stored in database
 - **Permissions**: Project-based permission system defined in `pkg/permissions.go`
 - **Templates**: Server-side templates in `web/templates/` using Go's html/template
+- **Layout & theme**: Every page includes `{{ template "head-assets" . }}` in `<head>` and wraps its content in `{{ template "shell-start" . }}` / `{{ template "shell-end" . }}` (sidebar shell, defined in `web/templates/base.tmpl`). Styling lives in `web/static/css/janus.css`, which restyles Bootstrap 5.3 through its CSS variables. Template helpers (`describeCron`, `duration`, `ago`, `clock`, `hasPrefix`, `initials`) are registered in `registerRenderer` (`pkg/server.go`) and implemented in `pkg/template_helpers.go`
+- **Job page**: `run_job.tmpl` (`job-workbench`) shows the run form, one run's output (streamed via HTMX while running) and recent runs; both `/run` and `/run/:history_id` render it
 - **Static Assets**: Embedded in binary from `web/static/` directory
 - **API Endpoints**: REST API handlers in `pkg/api_*.go` files for programmatic access
 - **Notification System**: Pluggable notification channels in `pkg/notification_sender/` directory

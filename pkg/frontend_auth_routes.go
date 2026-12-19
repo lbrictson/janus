@@ -93,8 +93,18 @@ func loginForm(db *ent.Client, config *Config) echo.HandlerFunc {
 	}
 }
 
+// getSession returns the request's session. A cookie that can't be decoded
+// (signed with an old session key, from another Janus on the same host, or
+// tampered with) is treated as no session: the store already hands back a
+// fresh, empty session alongside the decode error, and saving it replaces the
+// bad cookie.
 func getSession(c echo.Context) (*sessions.Session, error) {
-	return session.Get(sessionName, c)
+	s, err := session.Get(sessionName, c)
+	if err != nil && s != nil {
+		slog.Debug("ignoring unreadable session cookie", "error", err)
+		return s, nil
+	}
+	return s, err
 }
 
 func destroySession(c echo.Context) error {

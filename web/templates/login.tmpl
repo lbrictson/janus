@@ -4,68 +4,41 @@
     <head>
         <meta charset="UTF-8">
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
-        <title>{{ .BrandName }} - Login</title>
-        <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
-        <link href="/static/css/dark-theme.css" rel="stylesheet">
-        {{ template "favicon" . }}
-        <style>
-            .login-card {
-                backdrop-filter: blur(15px);
-                border: 1px solid rgba(255, 255, 255, 0.1) !important;
-                box-shadow: 0 0 40px rgba(0, 0, 0, 0.3) !important;
-            }
-        </style>
+        <title>{{ .BrandName }} - Sign in</title>
+        {{ template "head-assets" . }}
     </head>
     <body>
-    <div class="container">
-        <div class="row justify-content-center min-vh-100 align-items-center">
-            <div class="col-12 col-sm-8 col-md-6 col-lg-4">
-                <div class="card login-card">
-                    <div class="card-body p-4">
-                        <div class="text-center mb-4">
-                            <h2 class="fw-bold mb-0">{{ .BrandName }}</h2>
-                            <p class="text-muted">Sign in to continue</p>
-                        </div>
-
-                        {{if .Error}}
-                            <div class="alert alert-danger" role="alert">
-                                {{.Error}}
-                            </div>
-                        {{end}}
-                        {{ if ne .DisablePasswordLogin true }}
-                        <form method="POST" action="/login">
-                            <div class="mb-3">
-                                <label for="email" class="form-label">Email address</label>
-                                <input type="email" class="form-control bg-dark" id="email" name="email" required
-                                       autocomplete="email">
-                            </div>
-                            <div class="mb-3">
-                                <label for="password" class="form-label">Password</label>
-                                <input type="password" class="form-control bg-dark" id="password" name="password" required
-                                       autocomplete="current-password">
-                            </div>
-                            <div class="d-grid">
-                                <button type="submit" class="btn btn-primary">Login</button>
-                            </div>
-                        </form>
-                        {{end}}
-                        {{if .EnableSSO}}
-                            <div class="text-center mt-4">
-                                <hr class="my-4 border-secondary">
-                                <div class="d-grid">
-                                    <a href="/auth/{{ .SSOPath }}?provider={{.SSOPath}}" class="btn btn-outline-light">
-                                        Login with {{ .SSOName }}
-                                    </a>
-                                </div>
-                            </div>
-                        {{end}}
-                    </div>
-                </div>
+    <main class="auth-page">
+        <div class="auth-card">
+            <div class="text-center mb-4">
+                <div class="app-brand">{{ template "brand-mark" . }}<span>{{ .BrandName }}</span></div>
+                <p class="text-muted mb-0">Sign in to run your jobs</p>
             </div>
-        </div>
-    </div>
 
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+            {{if .Error}}
+                <div class="alert alert-danger" role="alert">{{.Error}}</div>
+            {{end}}
+            {{ if ne .DisablePasswordLogin true }}
+            <form method="POST" action="/login" class="d-flex flex-column gap-3">
+                <div>
+                    <label for="email" class="form-label">Email</label>
+                    <input type="email" class="form-control" id="email" name="email" required autocomplete="email" autofocus>
+                </div>
+                <div>
+                    <label for="password" class="form-label">Password</label>
+                    <input type="password" class="form-control" id="password" name="password" required autocomplete="current-password">
+                </div>
+                <button type="submit" class="btn btn-primary w-100 mt-1" style="min-height: 42px">Sign in</button>
+            </form>
+            {{end}}
+            {{if .EnableSSO}}
+                {{ if ne .DisablePasswordLogin true }}<hr class="my-4">{{ end }}
+                <a href="/auth/{{ .SSOPath }}?provider={{.SSOPath}}" class="btn btn-outline-light w-100" style="min-height: 42px; display: inline-flex; align-items: center; justify-content: center">
+                    Sign in with {{ .SSOName }}
+                </a>
+            {{end}}
+        </div>
+    </main>
     </body>
     </html>
 {{end}}

@@ -16,6 +16,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/dustin/go-humanize"
 	"github.com/gorilla/sessions"
 	"github.com/labstack/echo-contrib/session"
 	"github.com/labstack/echo/v4"
@@ -236,6 +237,15 @@ func registerRenderer(e *echo.Echo, config Config) {
 			"minus": func(a, b int) int {
 				return a - b
 			},
+			"hasPrefix": strings.HasPrefix,
+			"initials": func(v any) string {
+				s, _ := v.(string)
+				return initials(s)
+			},
+			"describeCron": describeCron,
+			"duration":     friendlyDuration,
+			"ago":          humanize.Time,
+			"clock":        friendlyClock,
 		}).ParseFS(web.Assets, "templates/*.tmpl")),
 	}
 	e.Renderer = &renderer
@@ -254,6 +264,10 @@ func (r *Renderer) Render(w io.Writer, name string, data interface{}, c echo.Con
 	templateData["userID"] = c.Get("userID")
 	templateData["email"] = c.Get("email")
 	templateData["BrandName"] = r.config.BrandName
+	templateData["CurrentPath"] = ""
+	if c.Request() != nil && c.Request().URL != nil {
+		templateData["CurrentPath"] = c.Request().URL.Path
+	}
 	role := c.Get("globalRole")
 	isAdmin := false
 	if role != nil {

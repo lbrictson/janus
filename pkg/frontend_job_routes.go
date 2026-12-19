@@ -598,11 +598,50 @@ func renderRunJobView(db *ent.Client) echo.HandlerFunc {
 		if !canUserEditProject(db, self.ID, j.Edges.Project.ID) {
 			return renderErrorPage(c, "You do not have permission to run this job", http.StatusForbidden)
 		}
-		return c.Render(http.StatusOK, "run-job", map[string]any{
-			"Job":     j,
-			"Project": j.Edges.Project,
-		})
+		// Show the most recent run (if any) next to the form so its output is on the same page
+		latest, _ := db.JobHistory.Query().
+			Where(jobhistory.HasJobWith(job.IDEQ(j.ID))).
+			Order(ent.Desc(jobhistory.FieldCreatedAt)).
+			First(c.Request().Context())
+		return renderJobWorkbench(c, db, j, latest, true)
 	}
+}
+
+// renderJobWorkbench renders a job's page: the run form, the output of one run
+// (streamed live while it is running) and the job's recent runs, all on one screen.
+// history may be nil when the job has never run.
+func renderJobWorkbench(c echo.Context, db *ent.Client, j *ent.Job, history *ent.JobHistory, canRun bool) error {
+	data := map[string]any{
+		"Job":            j,
+		"Project":        j.Edges.Project,
+		"CanRun":         canRun,
+		"History":        history,
+		"Output":         "",
+		"RealTimeOutput": false,
+	}
+	if history != nil {
+		if history.Status == "running" {
+			// Output is only held in memory while the job is running
+			if output, ok := getJobOutput(history.ID); ok {
+				data["Output"] = output
+				data["RealTimeOutput"] = true
+			} else {
+				data["Output"] = history.Output
+			}
+		} else {
+			data["Output"] = history.Output
+		}
+	}
+	recent, err := db.JobHistory.Query().
+		Where(jobhistory.HasJobWith(job.IDEQ(j.ID))).
+		Order(ent.Desc(jobhistory.FieldCreatedAt)).
+		Limit(8).
+		All(c.Request().Context())
+	if err != nil {
+		slog.Error("error getting recent job runs", "error", err)
+	}
+	data["RecentRuns"] = recent
+	return c.Render(http.StatusOK, "job-workbench", data)
 }
 
 func formRunJob(db *ent.Client, config Config) echo.HandlerFunc {
@@ -685,18 +724,14 @@ func renderJobHistorySingleItemView(db *ent.Client) echo.HandlerFunc {
 		if !canUserViewProject(db, self.ID, h.Edges.Project.ID) {
 			return renderErrorPage(c, "You do not have permission to view this job history", http.StatusForbidden)
 		}
-		realTimeOutput := false
-		if h.Status == "running" {
-			realTimeOutput = true
+		if h.Edges.Job == nil {
+			return renderErrorPage(c, "This run's job no longer exists", http.StatusNotFound)
 		}
-		// Output is only held in memory while the job is running
-		output, _ := getJobOutput(h.ID)
-		return c.Render(http.StatusOK, "job-history-single", map[string]any{
-			"History":        h,
-			"Output":         output,
-			"RealTimeOutput": realTimeOutput,
-			"Project":        h.Edges.Project,
-		})
+		j, err := db.Job.Query().Where(job.IDEQ(h.Edges.Job.ID)).WithProject().Only(c.Request().Context())
+		if err != nil {
+			return renderErrorPage(c, "Error getting job from database", http.StatusInternalServerError)
+		}
+		return renderJobWorkbench(c, db, j, h, canUserEditProject(db, self.ID, h.Edges.Project.ID))
 	}
 }
 
