@@ -20,6 +20,7 @@ func (JobVersion) Fields() []ent.Field {
 		field.String("script"),
 		field.String("cron_schedule").Optional(),
 		field.Bool("schedule_enabled"),
+		field.String("schedule_timezone").Optional().Default(""),
 		field.Bool("allow_concurrent_runs"),
 		field.JSON("arguments", []JobArgument{}),
 		field.Bool("requires_file_upload"),

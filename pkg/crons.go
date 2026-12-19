@@ -2,7 +2,10 @@ package pkg
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
+	"path/filepath"
+	"strings"
 	"sync"
 	"time"
 
@@ -75,6 +78,76 @@ func cronJobWrapper(db *ent.Client, j ent.Job) func() {
 	}
 }
 
+// cronSpec is the schedule handed to the cron service: the job's cron expression read in
+// its time zone. An empty time zone means the server's. An expression that already names
+// its own time zone keeps it.
+func cronSpec(schedule string, timezone string) string {
+	schedule = strings.TrimSpace(schedule)
+	if timezone == "" || strings.HasPrefix(schedule, "TZ=") || strings.HasPrefix(schedule, "CRON_TZ=") {
+		return schedule
+	}
+	return "CRON_TZ=" + timezone + " " + schedule
+}
+
+// validateScheduleTimezone checks that a time zone is one the server knows, such as
+// America/Chicago. An empty time zone is valid and means the server's.
+func validateScheduleTimezone(timezone string) error {
+	if timezone == "" {
+		return nil
+	}
+	if _, err := time.LoadLocation(timezone); err != nil {
+		return fmt.Errorf("%q is not a known time zone, use a name like America/Chicago or Europe/London", timezone)
+	}
+	return nil
+}
+
+// parseJobSchedule validates a cron expression and time zone together and returns the schedule
+func parseJobSchedule(schedule string, timezone string) (cron.Schedule, error) {
+	if err := validateScheduleTimezone(timezone); err != nil {
+		return nil, err
+	}
+	return cron.ParseStandard(cronSpec(schedule, timezone))
+}
+
+// serverTimezone names the time zone schedules use when a job does not pick one,
+// for example America/Chicago
+func serverTimezone() string {
+	serverTimezoneOnce.Do(func() {
+		serverTimezoneName = localTimezoneName(time.Local, "/etc/localtime", time.Now())
+	})
+	return serverTimezoneName
+}
+
+var serverTimezoneOnce sync.Once
+var serverTimezoneName string
+
+// localTimezoneName works out what to call the server's own time zone. Go only knows it
+// as "Local" unless the TZ environment variable named it, so the name is read from where
+// the system's time zone file points, and failing that given as an offset such as UTC-06:00.
+func localTimezoneName(local *time.Location, localtimePath string, now time.Time) string {
+	if name := local.String(); name != "Local" && name != "" {
+		return name
+	}
+	if target, err := filepath.EvalSymlinks(localtimePath); err == nil {
+		const marker = "zoneinfo/"
+		if i := strings.LastIndex(target, marker); i >= 0 {
+			if name := target[i+len(marker):]; validateScheduleTimezone(name) == nil && name != "" {
+				return name
+			}
+		}
+	}
+	_, offset := now.In(local).Zone()
+	if offset == 0 {
+		return "UTC"
+	}
+	sign := "+"
+	if offset < 0 {
+		sign = "-"
+		offset = -offset
+	}
+	return fmt.Sprintf("UTC%s%02d:%02d", sign, offset/3600, (offset%3600)/60)
+}
+
 func addCronJob(db *ent.Client, j *ent.Job) {
 	cronJobMapLock.Lock()
 	defer cronJobMapLock.Unlock()
@@ -85,8 +158,8 @@ func addCronJob(db *ent.Client, j *ent.Job) {
 		cronService.Remove(entryID)
 		delete(cronJobs, j.ID)
 	}
-	slog.Info("adding cron job", "job_id", j.ID, "schedule", j.CronSchedule)
-	entry, err := cronService.AddFunc(j.CronSchedule, cronJobWrapper(db, *j))
+	slog.Info("adding cron job", "job_id", j.ID, "schedule", j.CronSchedule, "timezone", j.ScheduleTimezone)
+	entry, err := cronService.AddFunc(cronSpec(j.CronSchedule, j.ScheduleTimezone), cronJobWrapper(db, *j))
 	if err != nil {
 		slog.Error("failed to add cron job", "error", err)
 		return

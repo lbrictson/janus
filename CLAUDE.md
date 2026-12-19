@@ -19,7 +19,9 @@ Janus is a Job (script) runner web application designed for non-technical users 
 ### Key Components
 - **Server Entry**: `cmd/server/main.go` - Initializes database, runs migrations, starts web server
 - **Route Handlers**: `pkg/frontend_*_routes.go` files contain all HTTP handlers
-- **Job Execution**: `pkg/job_runner.go` - Handles script execution and output capture
+- **Job Execution**: `pkg/job_runner.go` - Handles script execution, output capture and cancelling a run in progress (`cancelRun`)
+- **Starting Runs**: `pkg/runs.go` - `startRun` is the one place a person's run is started (web form and API); `resolveRunArguments` validates argument values on the server
+- **Audit Log**: `pkg/audit.go` - call `recordAudit` from any handler that changes something; add the action's label to `auditActionLabels` in `pkg/frontend_audit_routes.go`
 - **Background Tasks**: `pkg/background_jobs.go` and `pkg/crons.go` - Manages scheduled and recurring jobs
 - **Database Models**: `ent/schema/` directory contains all entity definitions (14 models including Job, Project, User, JobHistory, Secret, NotificationChannel)
 - **Configuration**: `pkg/configuration.go` - Environment-based configuration using envconfig
@@ -112,12 +114,13 @@ Key configuration is done through environment variables (all prefixed with `JANU
 
 - **Web Routes**: All routes are defined in `pkg/server.go` with handlers in `pkg/frontend_*_routes.go`
 - **Job Execution**: Jobs are bash scripts executed via `os/exec`, with output captured and stored in database
-- **Permissions**: Project-based permission system defined in `pkg/permissions.go`
+- **Permissions**: Project-based permission system, checks live in `pkg/security.go`. Any member of a project can run its jobs and cancel runs (`canUserRunProject`); creating, editing and deleting jobs needs the edit permission (`canUserEditProject`); secrets, webhooks and project settings need the admin role
 - **Templates**: Server-side templates in `web/templates/` using Go's html/template
 - **Layout & theme**: Every page includes `{{ template "head-assets" . }}` in `<head>` and wraps its content in `{{ template "shell-start" . }}` / `{{ template "shell-end" . }}` (sidebar shell, defined in `web/templates/base.tmpl`). Styling lives in `web/static/css/janus.css`, which restyles Bootstrap 5.3 through its CSS variables. Template helpers (`describeCron`, `duration`, `ago`, `clock`, `hasPrefix`, `initials`) are registered in `registerRenderer` (`pkg/server.go`) and implemented in `pkg/template_helpers.go`
 - **Job page**: `run_job.tmpl` (`job-workbench`) shows the run form, one run's output (streamed via HTMX while running) and recent runs; both `/run` and `/run/:history_id` render it
 - **Static Assets**: Embedded in binary from `web/static/` directory
-- **API Endpoints**: REST API handlers in `pkg/api_*.go` files for programmatic access
+- **API Endpoints**: REST API handlers in `pkg/api_*.go` files for programmatic access (`api_job.go` covers jobs and runs), documented in `docs/api.md`
+- **Schedules**: a job's cron expression is read in its `schedule_timezone` (empty means the server's); always build the spec with `cronSpec` in `pkg/crons.go`
 - **Notification System**: Pluggable notification channels in `pkg/notification_sender/` directory
 
 ## Default Credentials

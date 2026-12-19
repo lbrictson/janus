@@ -1,7 +1,6 @@
 package pkg
 
 import (
-	"context"
 	"encoding/json"
 	"fmt"
 	"html/template"
@@ -19,7 +18,6 @@ import (
 	"github.com/lbrictson/janus/ent/job"
 	"github.com/lbrictson/janus/ent/jobhistory"
 	"github.com/lbrictson/janus/ent/schema"
-	"github.com/robfig/cron/v3"
 )
 
 func renderCreateJobView(db *ent.Client) echo.HandlerFunc {
@@ -46,6 +44,7 @@ func renderCreateJobView(db *ent.Client) echo.HandlerFunc {
 			"Project":              p,
 			"NotificationChannels": n,
 			"DefaultTimeout":       jobConfig.DefaultTimeoutSeconds,
+			"ServerTimezone":       serverTimezone(),
 		})
 	}
 }
@@ -111,13 +110,18 @@ func formCreateJob(db *ent.Client) echo.HandlerFunc {
 		if err != nil {
 			return renderErrorPage(c, err.Error(), http.StatusBadRequest)
 		}
+		// The time zone is checked even while the schedule is off, so a bad one is never saved
+		scheduleTimezone := strings.TrimSpace(c.FormValue("schedule_timezone"))
+		if err := validateScheduleTimezone(scheduleTimezone); err != nil {
+			return renderErrorPage(c, "Error in schedule time zone: "+err.Error(), http.StatusBadRequest)
+		}
 		cronNextRunTime := time.Now()
 		if scheduleEnabled {
 			if doesJobHaveArgumentWithoutDefaultValue {
 				return renderErrorPage(c, "All arguments must have a default value when scheduling is enabled", http.StatusBadRequest)
 			}
 			if form.CronSchedule != "" {
-				n, cronParseError := cron.ParseStandard(form.CronSchedule)
+				n, cronParseError := parseJobSchedule(form.CronSchedule, scheduleTimezone)
 				if cronParseError != nil {
 					slog.Error("error parsing cron schedule", "error", cronParseError)
 					return renderErrorPage(c, "Error parsing cron schedule "+cronParseError.Error(), http.StatusBadRequest)
@@ -164,6 +168,7 @@ func formCreateJob(db *ent.Client) echo.HandlerFunc {
 			SetTimeoutSeconds(form.TimeoutSeconds).
 			SetCronSchedule(form.CronSchedule).
 			SetScheduleEnabled(scheduleEnabled).
+			SetScheduleTimezone(scheduleTimezone).
 			SetAllowConcurrentRuns(allowConcurrentRuns).
 			SetArguments(arguments).
 			SetRequiresFileUpload(requiresFileUpload).
@@ -195,6 +200,7 @@ func formCreateJob(db *ent.Client) echo.HandlerFunc {
 		if needToScheduleCron {
 			addCronJob(db, job)
 		}
+		recordAudit(c, db, auditEntry{Action: "job.create", TargetType: "job", TargetID: job.ID, TargetName: job.Name, Project: project})
 		// Create the version
 		_, err = db.JobVersion.Create().
 			SetJob(job).
@@ -202,6 +208,7 @@ func formCreateJob(db *ent.Client) echo.HandlerFunc {
 			SetDescription(job.Description).
 			SetCronSchedule(job.CronSchedule).
 			SetScheduleEnabled(job.ScheduleEnabled).
+			SetScheduleTimezone(job.ScheduleTimezone).
 			SetScript(job.Script).
 			SetAllowConcurrentRuns(job.AllowConcurrentRuns).
 			SetArguments(arguments).
@@ -269,13 +276,20 @@ func parseJobArgumentsForm(form url.Values) ([]schema.JobArgument, bool, error) 
 		if argType == "" {
 			argType = "string" // Default type
 		}
-		arguments = append(arguments, schema.JobArgument{
+		argument := schema.JobArgument{
 			Name:          argNames[i],
 			Type:          argType,
 			DefaultValue:  defaultValue,
 			AllowedValues: allowedValues,
 			Sensitive:     valueAt(argSensitive, i) == "true",
-		})
+		}
+		// A default is used as is by schedules and webhooks, so it has to be a value a run would accept
+		if defaultValue != "" {
+			if err := validateArgumentValue(argument, defaultValue); err != nil {
+				return nil, false, fmt.Errorf("Default value is not valid. %s", err.Error())
+			}
+		}
+		arguments = append(arguments, argument)
 	}
 	return arguments, hasArgumentWithoutDefault, nil
 }
@@ -358,6 +372,7 @@ func renderEditJobPage(db *ent.Client) echo.HandlerFunc {
 			"StartChannels":   startChannels,
 			"ExistingArgs":    template.HTML(existingArgs),
 			"ScriptLines":     totalLinesInScript,
+			"ServerTimezone":  serverTimezone(),
 		})
 	}
 }
@@ -418,13 +433,18 @@ func formEditJob(db *ent.Client) echo.HandlerFunc {
 		if err != nil {
 			return renderErrorPage(c, err.Error(), http.StatusBadRequest)
 		}
+		// The time zone is checked even while the schedule is off, so a bad one is never saved
+		scheduleTimezone := strings.TrimSpace(c.FormValue("schedule_timezone"))
+		if err := validateScheduleTimezone(scheduleTimezone); err != nil {
+			return renderErrorPage(c, "Error in schedule time zone: "+err.Error(), http.StatusBadRequest)
+		}
 		cronNextRunTime := time.Now()
 		if scheduleEnabled {
 			if doesJobHaveArgumentWithoutDefaultValue {
 				return renderErrorPage(c, "All arguments must have a default value when scheduling is enabled", http.StatusBadRequest)
 			}
 			if form.CronSchedule != "" {
-				n, cronParseError := cron.ParseStandard(form.CronSchedule)
+				n, cronParseError := parseJobSchedule(form.CronSchedule, scheduleTimezone)
 				if cronParseError != nil {
 					slog.Error("error parsing cron schedule", "error", cronParseError)
 					return renderErrorPage(c, "Error parsing cron schedule "+cronParseError.Error(), http.StatusBadRequest)
@@ -470,6 +490,7 @@ func formEditJob(db *ent.Client) echo.HandlerFunc {
 			SetTimeoutSeconds(form.TimeoutSeconds).
 			SetCronSchedule(form.CronSchedule).
 			SetScheduleEnabled(scheduleEnabled).
+			SetScheduleTimezone(scheduleTimezone).
 			SetAllowConcurrentRuns(allowConcurrentRuns).
 			SetArguments(arguments).
 			SetRequiresFileUpload(requiresFileUpload).
@@ -490,6 +511,7 @@ func formEditJob(db *ent.Client) echo.HandlerFunc {
 		} else {
 			removeCronJob(updatedJob)
 		}
+		recordAudit(c, db, auditEntry{Action: "job.edit", TargetType: "job", TargetID: updatedJob.ID, TargetName: updatedJob.Name, Project: j.Edges.Project, Details: describeJobEdit(j, updatedJob)})
 		// Create the version
 		_, err = db.JobVersion.Create().
 			SetJob(j).
@@ -497,6 +519,7 @@ func formEditJob(db *ent.Client) echo.HandlerFunc {
 			SetDescription(form.Description).
 			SetCronSchedule(form.CronSchedule).
 			SetScheduleEnabled(scheduleEnabled).
+			SetScheduleTimezone(scheduleTimezone).
 			SetAllowConcurrentRuns(allowConcurrentRuns).
 			SetArguments(arguments).
 			SetRequiresFileUpload(requiresFileUpload).
@@ -533,6 +556,7 @@ func hookDeleteJob(db *ent.Client) echo.HandlerFunc {
 			slog.Error("error deleting job", "error", err)
 			return renderErrorPage(c, "Error deleting job", http.StatusInternalServerError)
 		}
+		recordAudit(c, db, auditEntry{Action: "job.delete", TargetType: "job", TargetID: j.ID, TargetName: j.Name, Project: j.Edges.Project})
 		return c.Redirect(http.StatusSeeOther, fmt.Sprintf("/projects/%d", j.Edges.Project.ID))
 	}
 }
@@ -549,7 +573,8 @@ func renderRunJobView(db *ent.Client) echo.HandlerFunc {
 		if err != nil {
 			return renderErrorPage(c, "Error getting job from database", http.StatusInternalServerError)
 		}
-		if !canUserEditProject(db, self.ID, j.Edges.Project.ID) {
+		// Any member of the project can run its jobs, only editors can change them
+		if !canUserRunProject(db, self.ID, j.Edges.Project.ID) {
 			return renderErrorPage(c, "You do not have permission to run this job", http.StatusForbidden)
 		}
 		// Show the most recent run (if any) next to the form so its output is on the same page
@@ -557,18 +582,21 @@ func renderRunJobView(db *ent.Client) echo.HandlerFunc {
 			Where(jobhistory.HasJobWith(job.IDEQ(j.ID))).
 			Order(ent.Desc(jobhistory.FieldCreatedAt)).
 			First(c.Request().Context())
-		return renderJobWorkbench(c, db, j, latest, true)
+		return renderJobWorkbench(c, db, j, latest, true, canUserEditProject(db, self.ID, j.Edges.Project.ID))
 	}
 }
 
 // renderJobWorkbench renders a job's page: the run form, the output of one run
 // (streamed live while it is running) and the job's recent runs, all on one screen.
-// history may be nil when the job has never run.
-func renderJobWorkbench(c echo.Context, db *ent.Client, j *ent.Job, history *ent.JobHistory, canRun bool) error {
+// history may be nil when the job has never run. canRun shows the run form and the cancel
+// button, canEdit the links to the job's settings and versions.
+func renderJobWorkbench(c echo.Context, db *ent.Client, j *ent.Job, history *ent.JobHistory, canRun bool, canEdit bool) error {
 	data := map[string]any{
 		"Job":            j,
 		"Project":        j.Edges.Project,
 		"CanRun":         canRun,
+		"CanEdit":        canEdit,
+		"ServerTimezone": serverTimezone(),
 		"History":        history,
 		"Output":         "",
 		"RealTimeOutput": false,
@@ -610,17 +638,18 @@ func formRunJob(db *ent.Client, config Config) echo.HandlerFunc {
 		if err != nil {
 			return renderErrorPage(c, "Error getting job from database", http.StatusInternalServerError)
 		}
-		if !canUserEditProject(db, self.ID, j.Edges.Project.ID) {
+		// Any member of the project can run its jobs, only editors can change them
+		if !canUserRunProject(db, self.ID, j.Edges.Project.ID) {
 			return renderErrorPage(c, "You do not have permission to run this job", http.StatusForbidden)
 		}
-		var argValues []JobRuntimeArg
+		// The browser checks these values too, but only the server's check can be relied on
+		provided := make(map[string]string)
 		for _, arg := range j.Arguments {
-			argValue := c.FormValue("arg_" + arg.Name)
-			argValues = append(argValues, JobRuntimeArg{
-				Name:      arg.Name,
-				Value:     argValue,
-				Sensitive: arg.Sensitive,
-			})
+			provided[arg.Name] = c.FormValue("arg_" + arg.Name)
+		}
+		argValues, err := resolveRunArguments(j.Arguments, provided)
+		if err != nil {
+			return renderErrorPage(c, err.Error(), http.StatusBadRequest)
 		}
 		fileBytes := []byte{}
 		if j.RequiresFileUpload {
@@ -640,26 +669,87 @@ func formRunJob(db *ent.Client, config Config) echo.HandlerFunc {
 			}
 			fileBytes = b
 		}
-		// Create the history
-		history, err := db.JobHistory.Create().
-			SetJob(j).
-			SetProject(j.Edges.Project).
-			SetTrigger("Web UI").
-			SetStatus("running").
-			SetCreatedAt(time.Now()).
-			SetWasSuccessful(false).
-			SetDurationMs(0).
-			SetExitCode(0).
-			SetTriggeredByEmail(self.Email).
-			SetTriggeredByID(self.ID).
-			Save(context.Background())
+		history, err := startRun(db, config, j, runRequest{
+			Trigger:    triggerWebUI,
+			ActorEmail: self.Email,
+			ActorID:    self.ID,
+			Arguments:  argValues,
+			File:       fileBytes,
+		})
 		if err != nil {
 			slog.Error("error creating job history", "error", err)
 			return renderErrorPage(c, "Error creating job history", http.StatusInternalServerError)
 		}
-		go runJob(db, j, history, argValues, fileBytes, config)
+		recordAudit(c, db, auditEntry{Action: "job.run", TargetType: "job", TargetID: j.ID, TargetName: j.Name, Project: j.Edges.Project, Details: fmt.Sprintf("Started run #%d", history.ID)})
 		return c.Redirect(http.StatusSeeOther, fmt.Sprintf("/projects/%d/jobs/%d/run/%d", j.Edges.Project.ID, j.ID, history.ID))
 	}
+}
+
+// formCancelRun stops a run that is in progress. Anyone who may run the job may cancel it.
+func formCancelRun(db *ent.Client) echo.HandlerFunc {
+	return func(c echo.Context) error {
+		self, _ := getSelf(c, db)
+		historyID, err := strconv.Atoi(c.Param("history_id"))
+		if err != nil {
+			return renderErrorPage(c, "Error converting history ID to integer", http.StatusBadRequest)
+		}
+		h, err := db.JobHistory.Query().Where(jobhistory.IDEQ(historyID)).WithJob().WithProject().Only(c.Request().Context())
+		if err != nil {
+			if ent.IsNotFound(err) {
+				return renderErrorPage(c, "This run does not exist", http.StatusNotFound)
+			}
+			return renderErrorPage(c, "Error getting job history from database", http.StatusInternalServerError)
+		}
+		if h.Edges.Project == nil || h.Edges.Job == nil {
+			return renderErrorPage(c, "This run's job no longer exists", http.StatusNotFound)
+		}
+		if !canUserRunProject(db, self.ID, h.Edges.Project.ID) {
+			return renderErrorPage(c, "You do not have permission to cancel this run", http.StatusForbidden)
+		}
+		// A run that already finished is left as it is, the page it goes back to shows how it ended
+		if cancelRun(h.ID, self.Email) {
+			slog.Info("run cancelled", "history_id", h.ID, "job_id", h.Edges.Job.ID, "user", self.Email)
+			recordAudit(c, db, auditEntry{Action: "run.cancel", TargetType: "job", TargetID: h.Edges.Job.ID, TargetName: h.Edges.Job.Name, Project: h.Edges.Project, Details: fmt.Sprintf("Cancelled run #%d", h.ID)})
+			waitForRunToEnd(db, h.ID, cancelWait)
+		}
+		return c.Redirect(http.StatusSeeOther, fmt.Sprintf("/projects/%d/jobs/%d/run/%d", h.Edges.Project.ID, h.Edges.Job.ID, h.ID))
+	}
+}
+
+// describeJobEdit says in a few words which parts of a job an edit changed
+func describeJobEdit(before *ent.Job, after *ent.Job) string {
+	changed := []string{}
+	if before.Name != after.Name {
+		changed = append(changed, "name")
+	}
+	if before.Description != after.Description {
+		changed = append(changed, "description")
+	}
+	if before.Script != after.Script {
+		changed = append(changed, "script")
+	}
+	beforeArgs, _ := json.Marshal(before.Arguments)
+	afterArgs, _ := json.Marshal(after.Arguments)
+	if string(beforeArgs) != string(afterArgs) {
+		changed = append(changed, "arguments")
+	}
+	if before.CronSchedule != after.CronSchedule || before.ScheduleEnabled != after.ScheduleEnabled || before.ScheduleTimezone != after.ScheduleTimezone {
+		changed = append(changed, "schedule")
+	}
+	if before.TimeoutSeconds != after.TimeoutSeconds {
+		changed = append(changed, "timeout")
+	}
+	if before.AllowConcurrentRuns != after.AllowConcurrentRuns || before.RequiresFileUpload != after.RequiresFileUpload {
+		changed = append(changed, "run settings")
+	}
+	if fmt.Sprint(before.NotifyOnStartChannelIds, before.NotifyOnSuccessChannelIds, before.NotifyOnFailureChannelIds) !=
+		fmt.Sprint(after.NotifyOnStartChannelIds, after.NotifyOnSuccessChannelIds, after.NotifyOnFailureChannelIds) {
+		changed = append(changed, "notifications")
+	}
+	if len(changed) == 0 {
+		return "Saved with no changes"
+	}
+	return "Changed " + strings.Join(changed, ", ")
 }
 
 func renderJobHistorySingleItemView(db *ent.Client) echo.HandlerFunc {
@@ -685,7 +775,7 @@ func renderJobHistorySingleItemView(db *ent.Client) echo.HandlerFunc {
 		if err != nil {
 			return renderErrorPage(c, "Error getting job from database", http.StatusInternalServerError)
 		}
-		return renderJobWorkbench(c, db, j, h, canUserEditProject(db, self.ID, h.Edges.Project.ID))
+		return renderJobWorkbench(c, db, j, h, canUserRunProject(db, self.ID, h.Edges.Project.ID), canUserEditProject(db, self.ID, h.Edges.Project.ID))
 	}
 }
 

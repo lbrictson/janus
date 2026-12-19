@@ -18,6 +18,7 @@ func renderSchedulePage(db *ent.Client) echo.HandlerFunc {
 			ProjectName  string
 			ProjectID    int
 			CronSchedule string
+			Timezone     string
 			NextRun      string
 			JobID        int
 			nextAt       time.Time
@@ -42,11 +43,16 @@ func renderSchedulePage(db *ent.Client) echo.HandlerFunc {
 				nextAt = entry.Next
 				next = humanize.Time(entry.Next)
 			}
+			timezone := j.ScheduleTimezone
+			if timezone == "" {
+				timezone = serverTimezone()
+			}
 			scheduledJobs = append(scheduledJobs, ScheduledJob{
 				JobName:      j.Name,
 				ProjectName:  j.Edges.Project.Name,
 				ProjectID:    j.Edges.Project.ID,
 				CronSchedule: j.CronSchedule,
+				Timezone:     timezone,
 				NextRun:      next,
 				JobID:        j.ID,
 				nextAt:       nextAt,

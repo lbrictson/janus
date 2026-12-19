@@ -26,6 +26,8 @@ const (
 	FieldCronSchedule = "cron_schedule"
 	// FieldScheduleEnabled holds the string denoting the schedule_enabled field in the database.
 	FieldScheduleEnabled = "schedule_enabled"
+	// FieldScheduleTimezone holds the string denoting the schedule_timezone field in the database.
+	FieldScheduleTimezone = "schedule_timezone"
 	// FieldAllowConcurrentRuns holds the string denoting the allow_concurrent_runs field in the database.
 	FieldAllowConcurrentRuns = "allow_concurrent_runs"
 	// FieldArguments holds the string denoting the arguments field in the database.
@@ -56,6 +58,7 @@ var Columns = []string{
 	FieldScript,
 	FieldCronSchedule,
 	FieldScheduleEnabled,
+	FieldScheduleTimezone,
 	FieldAllowConcurrentRuns,
 	FieldArguments,
 	FieldRequiresFileUpload,
@@ -86,6 +89,8 @@ func ValidColumn(column string) bool {
 var (
 	// DefaultCreatedAt holds the default value on creation for the "created_at" field.
 	DefaultCreatedAt func() time.Time
+	// DefaultScheduleTimezone holds the default value on creation for the "schedule_timezone" field.
+	DefaultScheduleTimezone string
 )
 
 // OrderOption defines the ordering options for the JobVersion queries.
@@ -124,6 +129,11 @@ func ByCronSchedule(opts ...sql.OrderTermOption) OrderOption {
 // ByScheduleEnabled orders the results by the schedule_enabled field.
 func ByScheduleEnabled(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldScheduleEnabled, opts...).ToFunc()
+}
+
+// ByScheduleTimezone orders the results by the schedule_timezone field.
+func ByScheduleTimezone(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldScheduleTimezone, opts...).ToFunc()
 }
 
 // ByAllowConcurrentRuns orders the results by the allow_concurrent_runs field.

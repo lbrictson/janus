@@ -12,6 +12,7 @@ import (
 	"sync"
 	"syscall"
 	"time"
+	"unicode/utf8"
 
 	"github.com/lbrictson/janus/ent"
 	"github.com/lbrictson/janus/ent/jobhistory"
@@ -55,6 +56,45 @@ func removeJobOutput(historyID int) {
 	delete(runningJobOutputs, historyID)
 }
 
+// runCancellers holds the function that stops each run in progress, keyed by history ID
+var runCancellers = make(map[int]context.CancelCauseFunc)
+var runCancellersLock = &sync.Mutex{}
+
+// runCancelledError is why a run's context ended when a person stopped it
+type runCancelledError struct {
+	By string
+}
+
+func (e *runCancelledError) Error() string {
+	return "cancelled by " + e.By
+}
+
+func registerRunCanceller(historyID int, cancel context.CancelCauseFunc) {
+	runCancellersLock.Lock()
+	defer runCancellersLock.Unlock()
+	runCancellers[historyID] = cancel
+}
+
+func unregisterRunCanceller(historyID int) {
+	runCancellersLock.Lock()
+	defer runCancellersLock.Unlock()
+	delete(runCancellers, historyID)
+}
+
+// cancelRun stops a run that is in progress on this server. It reports false when the run
+// is not in progress here, which is also the answer for a run that has just finished.
+// The run records its own result, so a caller that needs the outcome must wait for it.
+func cancelRun(historyID int, by string) bool {
+	runCancellersLock.Lock()
+	cancel, ok := runCancellers[historyID]
+	runCancellersLock.Unlock()
+	if !ok {
+		return false
+	}
+	cancel(&runCancelledError{By: by})
+	return true
+}
+
 type JobRuntimeArg struct {
 	Name      string
 	Value     string
@@ -94,16 +134,65 @@ func loadJobNotificationChannels(ctx context.Context, db *ent.Client, ids []int)
 	return channels
 }
 
-func notifyJobChannels(db *ent.Client, channels []*ent.NotificationChannel, config Config, job *ent.Job, historyID int, status notification_sender.NotificationStatus, duration string) {
+// runOutcome is what a notification says about a run beyond which job it was
+type runOutcome struct {
+	Status      notification_sender.NotificationStatus
+	Duration    string
+	ExitCode    int
+	Output      string
+	CancelledBy string
+}
+
+// notificationOutputLines and notificationOutputBytes bound how much of a run's output
+// is copied into a notification
+const notificationOutputLines = 15
+const notificationOutputBytes = 1500
+
+// outputTail returns the end of a run's output, short enough to fit in a chat message
+func outputTail(output string, maxLines int, maxBytes int) string {
+	output = strings.TrimRight(output, "\n")
+	if output == "" {
+		return ""
+	}
+	lines := strings.Split(output, "\n")
+	if len(lines) > maxLines {
+		lines = lines[len(lines)-maxLines:]
+	}
+	tail := strings.Join(lines, "\n")
+	if len(tail) > maxBytes {
+		tail = tail[len(tail)-maxBytes:]
+		// Don't start in the middle of a multi-byte character
+		for len(tail) > 0 && !utf8.RuneStart(tail[0]) {
+			tail = tail[1:]
+		}
+	}
+	return tail
+}
+
+func notifyJobChannels(db *ent.Client, channels []*ent.NotificationChannel, config Config, job *ent.Job, history *ent.JobHistory, outcome runOutcome) {
+	if len(channels) == 0 {
+		return
+	}
+	input := notification_sender.NewNotificationInput{
+		JobName:     job.Name,
+		JobID:       job.ID,
+		ProjectName: job.Edges.Project.Name,
+		RunID:       history.ID,
+		JobStatus:   outcome.Status,
+		JobDuration: outcome.Duration,
+		CallbackURL: jobCallbackURL(config, job, history.ID),
+		Trigger:     history.Trigger,
+		TriggeredBy: history.TriggeredByEmail,
+		ExitCode:    outcome.ExitCode,
+		CancelledBy: outcome.CancelledBy,
+	}
+	// Only a run that did not succeed carries its output, that is when the last lines save a click
+	if outcome.Status == notification_sender.FAILURE || outcome.Status == notification_sender.CANCELLED {
+		input.OutputTail = outputTail(outcome.Output, notificationOutputLines, notificationOutputBytes)
+	}
 	for _, n := range channels {
 		// sendNotification records the outcome on the channel and in the metrics
-		sendNotification(db, n, notification_sender.NewNotificationInput{
-			JobName:     job.Name,
-			ProjectName: job.Edges.Project.Name,
-			JobStatus:   status,
-			JobDuration: duration,
-			CallbackURL: jobCallbackURL(config, job, historyID),
-		})
+		sendNotification(db, n, input)
 	}
 }
 
@@ -122,11 +211,21 @@ func abortRun(db *ent.Client, job *ent.Job, history *ent.JobHistory, config Conf
 		slog.Error("failed to update job history", "error", err)
 	}
 	failChannels := loadJobNotificationChannels(ctx, db, job.NotifyOnFailureChannelIds)
-	notifyJobChannels(db, failChannels, config, job, history.ID, notification_sender.FAILURE, "0ms")
+	notifyJobChannels(db, failChannels, config, job, history, runOutcome{
+		Status:   notification_sender.FAILURE,
+		Duration: "0ms",
+		ExitCode: 1,
+		Output:   reason,
+	})
 }
 
 func runJob(db *ent.Client, job *ent.Job, history *ent.JobHistory, argValues []JobRuntimeArg, fileBytes []byte, config Config) (int, error) {
 	ctx := context.Background()
+	// A run can be cancelled from the moment it is picked up, not only once its script is going
+	runCtx, stopRun := context.WithCancelCause(ctx)
+	defer stopRun(nil)
+	registerRunCanceller(history.ID, stopRun)
+	defer unregisterRunCanceller(history.ID)
 	// Before we run any job we need to check for max concurrency
 	jConfig, err := getJobConfig(ctx, db)
 	if err != nil {
@@ -206,15 +305,59 @@ func runJob(db *ent.Client, job *ent.Job, history *ent.JobHistory, argValues []J
 		}
 		envVars = append(envVars, fmt.Sprintf("%s=%s", formatArgNameForJob(s.Name), s.Value))
 	}
-	notifyJobChannels(db, startChannels, config, job, historyID, notification_sender.STARTING, "0ms")
+	notifyJobChannels(db, startChannels, config, job, history, runOutcome{Status: notification_sender.STARTING, Duration: "0ms"})
 	// Execute the script, the timeout only covers the script itself
-	scriptCtx, cancelFunc := context.WithTimeout(ctx, time.Duration(job.TimeoutSeconds)*time.Second)
+	scriptCtx, cancelFunc := context.WithTimeout(runCtx, time.Duration(job.TimeoutSeconds)*time.Second)
 	defer cancelFunc()
 	start := time.Now()
 	statusCode, err := executeScript(scriptCtx, script, historyID, envVars, hiddenValues, fileBytes)
 	duration := time.Since(start)
-	if err != nil {
-		o, _ := getJobOutput(historyID)
+	o, _ := getJobOutput(historyID)
+	var cancelled *runCancelledError
+	switch {
+	case err == nil:
+		// Set the history as successful
+		db.JobHistory.Update().Where(jobhistory.IDEQ(historyID)).
+			SetStatus("success").
+			SetDurationMs(duration.Milliseconds()).
+			SetOutput(o).
+			SetExitCode(statusCode).
+			SetWasSuccessful(true).
+			Save(ctx)
+		db.Job.UpdateOne(job).
+			SetLastRunTime(time.Now()).
+			SetLastRunSuccess(true).Save(ctx)
+		totalJobSuccesses.Inc()
+		notifyJobChannels(db, successChannels, config, job, history, runOutcome{
+			Status:   notification_sender.SUCCESS,
+			Duration: duration.String(),
+			ExitCode: statusCode,
+			Output:   o,
+		})
+	case errors.As(err, &cancelled):
+		// A person stopped the run. It is recorded apart from a failure, but the people
+		// who hear about failures hear about it too: the job did not do its work.
+		err = fmt.Errorf("cancelled by %s", cancelled.By)
+		o = fmt.Sprintf("%s\n\nCancelled by %s", o, cancelled.By)
+		db.JobHistory.Update().Where(jobhistory.IDEQ(historyID)).
+			SetStatus("cancelled").
+			SetDurationMs(duration.Milliseconds()).
+			SetOutput(o).
+			SetExitCode(statusCode).
+			SetWasSuccessful(false).
+			Save(ctx)
+		db.Job.UpdateOne(job).SetLastRunSuccess(false).
+			SetLastRunTime(time.Now()).
+			Save(ctx)
+		totalJobCancellations.Inc()
+		notifyJobChannels(db, failChannels, config, job, history, runOutcome{
+			Status:      notification_sender.CANCELLED,
+			Duration:    duration.String(),
+			ExitCode:    statusCode,
+			Output:      o,
+			CancelledBy: cancelled.By,
+		})
+	default:
 		// Set the history as failed
 		if errors.Is(err, context.DeadlineExceeded) {
 			err = fmt.Errorf("timeout after %d seconds", job.TimeoutSeconds)
@@ -231,22 +374,12 @@ func runJob(db *ent.Client, job *ent.Job, history *ent.JobHistory, argValues []J
 			SetLastRunTime(time.Now()).
 			Save(ctx)
 		totalJobFailures.Inc()
-		notifyJobChannels(db, failChannels, config, job, historyID, notification_sender.FAILURE, duration.String())
-	} else {
-		o, _ := getJobOutput(historyID)
-		// Set the history as successful
-		db.JobHistory.Update().Where(jobhistory.IDEQ(historyID)).
-			SetStatus("success").
-			SetDurationMs(duration.Milliseconds()).
-			SetOutput(o).
-			SetExitCode(statusCode).
-			SetWasSuccessful(true).
-			Save(ctx)
-		db.Job.UpdateOne(job).
-			SetLastRunTime(time.Now()).
-			SetLastRunSuccess(true).Save(ctx)
-		totalJobSuccesses.Inc()
-		notifyJobChannels(db, successChannels, config, job, historyID, notification_sender.SUCCESS, duration.String())
+		notifyJobChannels(db, failChannels, config, job, history, runOutcome{
+			Status:   notification_sender.FAILURE,
+			Duration: duration.String(),
+			ExitCode: statusCode,
+			Output:   o,
+		})
 	}
 	return statusCode, err
 }
@@ -365,6 +498,10 @@ func executeScript(ctx context.Context, script string, runID int, environmentVar
 	cmd.Stderr = output
 
 	if err := cmd.Start(); err != nil {
+		// A run cancelled before its script started is a cancellation, not a failure to start
+		if ctx.Err() != nil {
+			return 1, context.Cause(ctx)
+		}
 		slog.Error("Failed to start command", "error", err)
 		return 1, fmt.Errorf("failed to start command: %w", err)
 	}
@@ -373,8 +510,10 @@ func executeScript(ctx context.Context, script string, runID int, environmentVar
 	output.Flush()
 
 	if ctx.Err() != nil {
-		slog.Warn("Command stopped before it finished", "error", ctx.Err())
-		return 1, ctx.Err()
+		// The cause tells a timeout apart from a person cancelling the run
+		cause := context.Cause(ctx)
+		slog.Warn("Command stopped before it finished", "error", cause)
+		return 1, cause
 	}
 	// The script itself finished, a background process it left running still held the output open
 	if errors.Is(cmdErr, exec.ErrWaitDelay) {

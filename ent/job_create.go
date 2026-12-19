@@ -72,6 +72,20 @@ func (_c *JobCreate) SetNillableScheduleEnabled(v *bool) *JobCreate {
 	return _c
 }
 
+// SetScheduleTimezone sets the "schedule_timezone" field.
+func (_c *JobCreate) SetScheduleTimezone(v string) *JobCreate {
+	_c.mutation.SetScheduleTimezone(v)
+	return _c
+}
+
+// SetNillableScheduleTimezone sets the "schedule_timezone" field if the given value is not nil.
+func (_c *JobCreate) SetNillableScheduleTimezone(v *string) *JobCreate {
+	if v != nil {
+		_c.SetScheduleTimezone(*v)
+	}
+	return _c
+}
+
 // SetAllowConcurrentRuns sets the "allow_concurrent_runs" field.
 func (_c *JobCreate) SetAllowConcurrentRuns(v bool) *JobCreate {
 	_c.mutation.SetAllowConcurrentRuns(v)
@@ -298,6 +312,10 @@ func (_c *JobCreate) defaults() {
 		v := job.DefaultScheduleEnabled
 		_c.mutation.SetScheduleEnabled(v)
 	}
+	if _, ok := _c.mutation.ScheduleTimezone(); !ok {
+		v := job.DefaultScheduleTimezone
+		_c.mutation.SetScheduleTimezone(v)
+	}
 	if _, ok := _c.mutation.AllowConcurrentRuns(); !ok {
 		v := job.DefaultAllowConcurrentRuns
 		_c.mutation.SetAllowConcurrentRuns(v)
@@ -412,6 +430,10 @@ func (_c *JobCreate) createSpec() (*Job, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.ScheduleEnabled(); ok {
 		_spec.SetField(job.FieldScheduleEnabled, field.TypeBool, value)
 		_node.ScheduleEnabled = value
+	}
+	if value, ok := _c.mutation.ScheduleTimezone(); ok {
+		_spec.SetField(job.FieldScheduleTimezone, field.TypeString, value)
+		_node.ScheduleTimezone = value
 	}
 	if value, ok := _c.mutation.AllowConcurrentRuns(); ok {
 		_spec.SetField(job.FieldAllowConcurrentRuns, field.TypeBool, value)

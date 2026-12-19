@@ -13,6 +13,16 @@ func SendTwilioNotification(input NewNotificationInput, config *ent.Notification
 		Password: config.Config.TwilioAuthToken,
 	})
 	content := fmt.Sprintf("%s in project %s : %s\nFull Output: %v\nStatus: %v", input.JobName, input.ProjectName, input.JobStatus, input.CallbackURL, input.JobStatus)
+	// A text message stays short: who started it and how it ended, never the output
+	if startedBy := input.StartedBy(); startedBy != "" {
+		content += fmt.Sprintf("\nTriggered by: %v", startedBy)
+	}
+	if input.CancelledBy != "" {
+		content += fmt.Sprintf("\nCancelled by: %v", input.CancelledBy)
+	}
+	if input.Finished() {
+		content += fmt.Sprintf("\nExit code: %v", input.ExitCode)
+	}
 	for _, x := range config.Config.TwilioToNumbers {
 		params := &openapi.CreateMessageParams{}
 		params.SetTo(x)

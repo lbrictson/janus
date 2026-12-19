@@ -32,6 +32,8 @@ type JobVersion struct {
 	CronSchedule string `json:"cron_schedule,omitempty"`
 	// ScheduleEnabled holds the value of the "schedule_enabled" field.
 	ScheduleEnabled bool `json:"schedule_enabled,omitempty"`
+	// ScheduleTimezone holds the value of the "schedule_timezone" field.
+	ScheduleTimezone string `json:"schedule_timezone,omitempty"`
 	// AllowConcurrentRuns holds the value of the "allow_concurrent_runs" field.
 	AllowConcurrentRuns bool `json:"allow_concurrent_runs,omitempty"`
 	// Arguments holds the value of the "arguments" field.
@@ -78,7 +80,7 @@ func (*JobVersion) scanValues(columns []string) ([]any, error) {
 			values[i] = new(sql.NullBool)
 		case jobversion.FieldID:
 			values[i] = new(sql.NullInt64)
-		case jobversion.FieldName, jobversion.FieldDescription, jobversion.FieldScript, jobversion.FieldCronSchedule, jobversion.FieldChangedByEmail:
+		case jobversion.FieldName, jobversion.FieldDescription, jobversion.FieldScript, jobversion.FieldCronSchedule, jobversion.FieldScheduleTimezone, jobversion.FieldChangedByEmail:
 			values[i] = new(sql.NullString)
 		case jobversion.FieldCreatedAt:
 			values[i] = new(sql.NullTime)
@@ -140,6 +142,12 @@ func (_m *JobVersion) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field schedule_enabled", values[i])
 			} else if value.Valid {
 				_m.ScheduleEnabled = value.Bool
+			}
+		case jobversion.FieldScheduleTimezone:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field schedule_timezone", values[i])
+			} else if value.Valid {
+				_m.ScheduleTimezone = value.String
 			}
 		case jobversion.FieldAllowConcurrentRuns:
 			if value, ok := values[i].(*sql.NullBool); !ok {
@@ -232,6 +240,9 @@ func (_m *JobVersion) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("schedule_enabled=")
 	builder.WriteString(fmt.Sprintf("%v", _m.ScheduleEnabled))
+	builder.WriteString(", ")
+	builder.WriteString("schedule_timezone=")
+	builder.WriteString(_m.ScheduleTimezone)
 	builder.WriteString(", ")
 	builder.WriteString("allow_concurrent_runs=")
 	builder.WriteString(fmt.Sprintf("%v", _m.AllowConcurrentRuns))

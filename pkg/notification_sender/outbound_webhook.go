@@ -14,15 +14,30 @@ type OutboundWebhookPayload struct {
 	JobStatus     NotificationStatus
 	JobDurationMS string
 	HistoryLink   string
+	RunID         int
+	// Trigger is how the run was started: Web UI, API, Scheduler or Inbound Webhook
+	Trigger     string
+	TriggeredBy string
+	ExitCode    int
+	// OutputTail is the last lines of output of a run that failed or was cancelled
+	OutputTail  string `json:",omitempty"`
+	CancelledBy string `json:",omitempty"`
 }
 
 func SendOutboundWebhookNotification(input NewNotificationInput, webhookURL string, headers map[string]string) error {
 	payload := OutboundWebhookPayload{
 		JobName:       input.JobName,
+		JobID:         input.JobID,
 		ProjectName:   input.ProjectName,
 		JobStatus:     input.JobStatus,
 		JobDurationMS: input.JobDuration,
 		HistoryLink:   input.CallbackURL,
+		RunID:         input.RunID,
+		Trigger:       input.Trigger,
+		TriggeredBy:   input.TriggeredBy,
+		ExitCode:      input.ExitCode,
+		OutputTail:    input.OutputTail,
+		CancelledBy:   input.CancelledBy,
 	}
 	payloadBytes, err := json.Marshal(payload)
 	if err != nil {

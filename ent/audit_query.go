@@ -258,6 +258,18 @@ func (_q *AuditQuery) Clone() *AuditQuery {
 
 // GroupBy is used to group vertices by one or more fields/columns.
 // It is often used with aggregate functions, like: count, max, mean, min, sum.
+//
+// Example:
+//
+//	var v []struct {
+//		CreatedAt time.Time `json:"created_at,omitempty"`
+//		Count int `json:"count,omitempty"`
+//	}
+//
+//	client.Audit.Query().
+//		GroupBy(audit.FieldCreatedAt).
+//		Aggregate(ent.Count()).
+//		Scan(ctx, &v)
 func (_q *AuditQuery) GroupBy(field string, fields ...string) *AuditGroupBy {
 	_q.ctx.Fields = append([]string{field}, fields...)
 	grbuild := &AuditGroupBy{build: _q}
@@ -269,6 +281,16 @@ func (_q *AuditQuery) GroupBy(field string, fields ...string) *AuditGroupBy {
 
 // Select allows the selection one or more fields/columns for the given query,
 // instead of selecting all fields in the entity.
+//
+// Example:
+//
+//	var v []struct {
+//		CreatedAt time.Time `json:"created_at,omitempty"`
+//	}
+//
+//	client.Audit.Query().
+//		Select(audit.FieldCreatedAt).
+//		Scan(ctx, &v)
 func (_q *AuditQuery) Select(fields ...string) *AuditSelect {
 	_q.ctx.Fields = append(_q.ctx.Fields, fields...)
 	sbuild := &AuditSelect{AuditQuery: _q}

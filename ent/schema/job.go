@@ -34,6 +34,10 @@ func (Job) Fields() []ent.Field {
 			Optional(),
 		field.Bool("schedule_enabled").
 			Default(false),
+		field.String("schedule_timezone").
+			Optional().
+			Default("").
+			Comment("IANA time zone the cron schedule is read in, empty means the server's time zone"),
 		field.Bool("allow_concurrent_runs").
 			Default(false),
 		field.JSON("arguments", []JobArgument{}).

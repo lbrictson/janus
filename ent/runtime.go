@@ -5,6 +5,7 @@ package ent
 import (
 	"time"
 
+	"github.com/lbrictson/janus/ent/audit"
 	"github.com/lbrictson/janus/ent/authconfig"
 	"github.com/lbrictson/janus/ent/dataconfig"
 	"github.com/lbrictson/janus/ent/inboundwebhook"
@@ -24,6 +25,56 @@ import (
 // (default values, validators, hooks and policies) and stitches it
 // to their package variables.
 func init() {
+	auditFields := schema.Audit{}.Fields()
+	_ = auditFields
+	// auditDescCreatedAt is the schema descriptor for created_at field.
+	auditDescCreatedAt := auditFields[0].Descriptor()
+	// audit.DefaultCreatedAt holds the default value on creation for the created_at field.
+	audit.DefaultCreatedAt = auditDescCreatedAt.Default.(func() time.Time)
+	// auditDescActorEmail is the schema descriptor for actor_email field.
+	auditDescActorEmail := auditFields[1].Descriptor()
+	// audit.DefaultActorEmail holds the default value on creation for the actor_email field.
+	audit.DefaultActorEmail = auditDescActorEmail.Default.(string)
+	// auditDescActorID is the schema descriptor for actor_id field.
+	auditDescActorID := auditFields[2].Descriptor()
+	// audit.DefaultActorID holds the default value on creation for the actor_id field.
+	audit.DefaultActorID = auditDescActorID.Default.(int)
+	// auditDescSource is the schema descriptor for source field.
+	auditDescSource := auditFields[3].Descriptor()
+	// audit.DefaultSource holds the default value on creation for the source field.
+	audit.DefaultSource = auditDescSource.Default.(string)
+	// auditDescAction is the schema descriptor for action field.
+	auditDescAction := auditFields[4].Descriptor()
+	// audit.DefaultAction holds the default value on creation for the action field.
+	audit.DefaultAction = auditDescAction.Default.(string)
+	// auditDescTargetType is the schema descriptor for target_type field.
+	auditDescTargetType := auditFields[5].Descriptor()
+	// audit.DefaultTargetType holds the default value on creation for the target_type field.
+	audit.DefaultTargetType = auditDescTargetType.Default.(string)
+	// auditDescTargetID is the schema descriptor for target_id field.
+	auditDescTargetID := auditFields[6].Descriptor()
+	// audit.DefaultTargetID holds the default value on creation for the target_id field.
+	audit.DefaultTargetID = auditDescTargetID.Default.(int)
+	// auditDescTargetName is the schema descriptor for target_name field.
+	auditDescTargetName := auditFields[7].Descriptor()
+	// audit.DefaultTargetName holds the default value on creation for the target_name field.
+	audit.DefaultTargetName = auditDescTargetName.Default.(string)
+	// auditDescProjectID is the schema descriptor for project_id field.
+	auditDescProjectID := auditFields[8].Descriptor()
+	// audit.DefaultProjectID holds the default value on creation for the project_id field.
+	audit.DefaultProjectID = auditDescProjectID.Default.(int)
+	// auditDescProjectName is the schema descriptor for project_name field.
+	auditDescProjectName := auditFields[9].Descriptor()
+	// audit.DefaultProjectName holds the default value on creation for the project_name field.
+	audit.DefaultProjectName = auditDescProjectName.Default.(string)
+	// auditDescDetails is the schema descriptor for details field.
+	auditDescDetails := auditFields[10].Descriptor()
+	// audit.DefaultDetails holds the default value on creation for the details field.
+	audit.DefaultDetails = auditDescDetails.Default.(string)
+	// auditDescIPAddress is the schema descriptor for ip_address field.
+	auditDescIPAddress := auditFields[11].Descriptor()
+	// audit.DefaultIPAddress holds the default value on creation for the ip_address field.
+	audit.DefaultIPAddress = auditDescIPAddress.Default.(string)
 	authconfigFields := schema.AuthConfig{}.Fields()
 	_ = authconfigFields
 	// authconfigDescEnableSSO is the schema descriptor for enable_sso field.
@@ -100,36 +151,40 @@ func init() {
 	jobDescScheduleEnabled := jobFields[3].Descriptor()
 	// job.DefaultScheduleEnabled holds the default value on creation for the schedule_enabled field.
 	job.DefaultScheduleEnabled = jobDescScheduleEnabled.Default.(bool)
+	// jobDescScheduleTimezone is the schema descriptor for schedule_timezone field.
+	jobDescScheduleTimezone := jobFields[4].Descriptor()
+	// job.DefaultScheduleTimezone holds the default value on creation for the schedule_timezone field.
+	job.DefaultScheduleTimezone = jobDescScheduleTimezone.Default.(string)
 	// jobDescAllowConcurrentRuns is the schema descriptor for allow_concurrent_runs field.
-	jobDescAllowConcurrentRuns := jobFields[4].Descriptor()
+	jobDescAllowConcurrentRuns := jobFields[5].Descriptor()
 	// job.DefaultAllowConcurrentRuns holds the default value on creation for the allow_concurrent_runs field.
 	job.DefaultAllowConcurrentRuns = jobDescAllowConcurrentRuns.Default.(bool)
 	// jobDescRequiresFileUpload is the schema descriptor for requires_file_upload field.
-	jobDescRequiresFileUpload := jobFields[6].Descriptor()
+	jobDescRequiresFileUpload := jobFields[7].Descriptor()
 	// job.DefaultRequiresFileUpload holds the default value on creation for the requires_file_upload field.
 	job.DefaultRequiresFileUpload = jobDescRequiresFileUpload.Default.(bool)
 	// jobDescAverageDurationMs is the schema descriptor for average_duration_ms field.
-	jobDescAverageDurationMs := jobFields[7].Descriptor()
+	jobDescAverageDurationMs := jobFields[8].Descriptor()
 	// job.DefaultAverageDurationMs holds the default value on creation for the average_duration_ms field.
 	job.DefaultAverageDurationMs = jobDescAverageDurationMs.Default.(int64)
 	// jobDescTimeoutSeconds is the schema descriptor for timeout_seconds field.
-	jobDescTimeoutSeconds := jobFields[8].Descriptor()
+	jobDescTimeoutSeconds := jobFields[9].Descriptor()
 	// job.DefaultTimeoutSeconds holds the default value on creation for the timeout_seconds field.
 	job.DefaultTimeoutSeconds = jobDescTimeoutSeconds.Default.(int)
 	// jobDescLastEditTime is the schema descriptor for last_edit_time field.
-	jobDescLastEditTime := jobFields[9].Descriptor()
+	jobDescLastEditTime := jobFields[10].Descriptor()
 	// job.UpdateDefaultLastEditTime holds the default value on update for the last_edit_time field.
 	job.UpdateDefaultLastEditTime = jobDescLastEditTime.UpdateDefault.(func() time.Time)
 	// jobDescCreatedAt is the schema descriptor for created_at field.
-	jobDescCreatedAt := jobFields[10].Descriptor()
+	jobDescCreatedAt := jobFields[11].Descriptor()
 	// job.DefaultCreatedAt holds the default value on creation for the created_at field.
 	job.DefaultCreatedAt = jobDescCreatedAt.Default.(func() time.Time)
 	// jobDescLastRunSuccess is the schema descriptor for last_run_success field.
-	jobDescLastRunSuccess := jobFields[17].Descriptor()
+	jobDescLastRunSuccess := jobFields[18].Descriptor()
 	// job.DefaultLastRunSuccess holds the default value on creation for the last_run_success field.
 	job.DefaultLastRunSuccess = jobDescLastRunSuccess.Default.(bool)
 	// jobDescCreatedByAPI is the schema descriptor for created_by_api field.
-	jobDescCreatedByAPI := jobFields[18].Descriptor()
+	jobDescCreatedByAPI := jobFields[19].Descriptor()
 	// job.DefaultCreatedByAPI holds the default value on creation for the created_by_api field.
 	job.DefaultCreatedByAPI = jobDescCreatedByAPI.Default.(bool)
 	jobconfigFields := schema.JobConfig{}.Fields()
@@ -166,6 +221,10 @@ func init() {
 	jobversionDescCreatedAt := jobversionFields[0].Descriptor()
 	// jobversion.DefaultCreatedAt holds the default value on creation for the created_at field.
 	jobversion.DefaultCreatedAt = jobversionDescCreatedAt.Default.(func() time.Time)
+	// jobversionDescScheduleTimezone is the schema descriptor for schedule_timezone field.
+	jobversionDescScheduleTimezone := jobversionFields[6].Descriptor()
+	// jobversion.DefaultScheduleTimezone holds the default value on creation for the schedule_timezone field.
+	jobversion.DefaultScheduleTimezone = jobversionDescScheduleTimezone.Default.(string)
 	notificationchannelFields := schema.NotificationChannel{}.Fields()
 	_ = notificationchannelFields
 	// notificationchannelDescName is the schema descriptor for name field.

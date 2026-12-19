@@ -96,13 +96,7 @@ func sendNotification(db *ent.Client, notificationChannelItem *ent.NotificationC
 		c, _ := LoadConfig()
 		s, _ := getSMTPConfig(ctx, db)
 		sendErr := notification_sender.SendEmailNotification(
-			notification_sender.NewNotificationInput{
-				JobName:     input.JobName,
-				ProjectName: input.ProjectName,
-				JobStatus:   input.JobStatus,
-				JobDuration: input.JobDuration,
-				CallbackURL: input.CallbackURL,
-			},
+			input,
 			*s,
 			notificationChannelItem.Config.ToAddresses,
 			c.ServerURL,

@@ -37,6 +37,7 @@ func formRegenerateAPIKey(db *ent.Client) echo.HandlerFunc {
 		slog.Info("self service API key regeneration completed", "user", self.Email)
 		self.Update().SetAPIKey(newKey).SaveX(c.Request().Context())
 		reloadAPIKeys(db)
+		recordAudit(c, db, auditEntry{Action: "user.regenerate_api_key", TargetType: "user", TargetID: self.ID, TargetName: self.Email})
 		return c.Render(200, "api-key", map[string]any{
 			"APIKey":  newKey,
 			"Success": "Successfully regenerated API key",
@@ -82,6 +83,7 @@ func formSelfSetNewPassword(db *ent.Client) echo.HandlerFunc {
 		}
 		slog.Info("self service password change completed", "user", self.Email)
 		self.Update().SetEncryptedPassword(h).SaveX(c.Request().Context())
+		recordAudit(c, db, auditEntry{Action: "user.change_password", TargetType: "user", TargetID: self.ID, TargetName: self.Email})
 		return c.Render(http.StatusOK, "change-password", map[string]any{
 			"Success": "Successfully changed password",
 		})

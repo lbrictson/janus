@@ -22,12 +22,14 @@ nav:
     - Environment Variables: understanding-jobs/environment-variables.md
     - Secrets: understanding-jobs/secrets.md
     - Scheduling: understanding-jobs/scheduling.md
+    - Cancelling a Run: understanding-jobs/cancelling-runs.md
     - Notifications: understanding-jobs/notifications.md
     - Webhook Trigger: understanding-jobs/webhooks.md
     - Advanced Settings: understanding-jobs/advanced-settings.md
   - User Management:
     - Global Roles: user-management/user-roles.md
     - User Permissions: user-management/user-permissions.md
+    - Audit Log: user-management/audit-log.md
   - Notifications:
     - Email: notifications/email.md
     - Slack: notifications/slack.md
@@ -40,4 +42,5 @@ nav:
   - Configuration:
     - Runtime Config: configuration/runtime-config.md
     - Admin Config: configuration/admin-config.md
+  - REST API: api.md
   - FAQ: faq.md

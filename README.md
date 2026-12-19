@@ -25,6 +25,8 @@ or get direct access to various systems.
 - Secret Storage
 - Scheduled/Recurring Jobs
 - Webhook Trigger Support
+- REST API for running and cancelling jobs
+- Audit log
 - Single Sign On Support
 - SQLite and PostgreSQL Support
 

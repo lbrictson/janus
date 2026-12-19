@@ -87,7 +87,7 @@ func formProjectAddSecret(db *ent.Client) echo.HandlerFunc {
 		if value == "" {
 			return renderErrorPage(c, "Secret value is required", http.StatusBadRequest)
 		}
-		_, err = db.Secret.Create().
+		created, err := db.Secret.Create().
 			SetName(name).
 			SetValue(value).
 			SetProject(p).
@@ -96,6 +96,7 @@ func formProjectAddSecret(db *ent.Client) echo.HandlerFunc {
 			slog.Error("error creating secret", "error", err)
 			return renderErrorPage(c, "Error creating secret", http.StatusInternalServerError)
 		}
+		recordAudit(c, db, auditEntry{Action: "secret.create", TargetType: "secret", TargetID: created.ID, TargetName: created.Name, Project: p})
 		return c.Redirect(http.StatusSeeOther, fmt.Sprintf("/projects/%v/secrets", projectID))
 	}
 }
@@ -107,10 +108,15 @@ func hookDeleteSecret(db *ent.Client) echo.HandlerFunc {
 		if err != nil {
 			return renderErrorPage(c, "Invalid secret ID", http.StatusBadRequest)
 		}
+		// Looked up first only so the audit log can name it
+		deleted, _ := db.Secret.Query().Where(secret.IDEQ(secretIDInt)).WithProject().Only(c.Request().Context())
 		_, err = db.Secret.Delete().Where(secret.IDEQ(secretIDInt)).Exec(c.Request().Context())
 		if err != nil {
 			slog.Error("error deleting secret", "error", err)
 			return renderErrorPage(c, "Error deleting secret", http.StatusInternalServerError)
+		}
+		if deleted != nil {
+			recordAudit(c, db, auditEntry{Action: "secret.delete", TargetType: "secret", TargetID: deleted.ID, TargetName: deleted.Name, Project: deleted.Edges.Project})
 		}
 		return c.Redirect(http.StatusSeeOther, fmt.Sprintf("/projects/%v/secrets", c.Param("project_id")))
 	}

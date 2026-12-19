@@ -120,7 +120,7 @@ func formNewWebhook(db *ent.Client) echo.HandlerFunc {
 			slog.Error("failed to convert job ID to int", "error", err)
 			return renderErrorPage(c, "Error converting job ID to int", http.StatusInternalServerError)
 		}
-		job, err := db.Job.Query().Where(job.ID(jID)).Only(c.Request().Context())
+		job, err := db.Job.Query().WithProject().Where(job.ID(jID)).Only(c.Request().Context())
 		if err != nil {
 			slog.Error("failed to get job from database", "error", err)
 			return renderErrorPage(c, "Error getting job from database", http.StatusInternalServerError)
@@ -146,6 +146,7 @@ func formNewWebhook(db *ent.Client) echo.HandlerFunc {
 			slog.Error("failed to create webhook", "error", err)
 			return renderErrorPage(c, "Error creating webhook", http.StatusInternalServerError)
 		}
+		recordAudit(c, db, auditEntry{Action: "webhook.create", TargetType: "job", TargetID: job.ID, TargetName: job.Name, Project: job.Edges.Project, Details: fmt.Sprintf("Created inbound webhook #%d, API key required: %t", webhook.ID, requireAPIKey)})
 
 		// If API key was generated, show it to the user
 		if requireAPIKey {
@@ -163,11 +164,21 @@ func hookDeleteWebhook(db *ent.Client) echo.HandlerFunc {
 			slog.Error("failed to convert webhook ID to int", "error", err)
 			return renderErrorPage(c, "Error converting webhook ID to int", http.StatusInternalServerError)
 		}
+		// Looked up first only so the audit log can say which job it triggered
+		deleted, _ := db.InboundWebhook.Query().Where(inboundwebhook.ID(i)).WithJob(func(q *ent.JobQuery) { q.WithProject() }).Only(c.Request().Context())
 		err = db.InboundWebhook.DeleteOneID(i).Exec(c.Request().Context())
 		if err != nil {
 			slog.Error("failed to delete webhook", "error", err)
 			return renderErrorPage(c, "Error deleting webhook", http.StatusInternalServerError)
 		}
+		entry := auditEntry{Action: "webhook.delete", TargetType: "webhook", TargetID: i, Details: fmt.Sprintf("Deleted inbound webhook #%d", i)}
+		if deleted != nil && deleted.Edges.Job != nil {
+			entry.TargetType = "job"
+			entry.TargetID = deleted.Edges.Job.ID
+			entry.TargetName = deleted.Edges.Job.Name
+			entry.Project = deleted.Edges.Job.Edges.Project
+		}
+		recordAudit(c, db, entry)
 		return c.Redirect(302, "/webhooks")
 	}
 }

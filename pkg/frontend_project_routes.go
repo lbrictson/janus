@@ -60,6 +60,7 @@ func formNewProject(db *ent.Client) echo.HandlerFunc {
 		self, _ := getSelf(c, db)
 		db.ProjectUser.Create().SetProject(newProject).SetUserID(self.ID).SetCanEdit(true).Save(c.Request().Context())
 		slog.Info("created new project", "project", newProject, "user", c.Get("userID"))
+		recordAudit(c, db, auditEntry{Action: "project.create", TargetType: "project", TargetID: newProject.ID, TargetName: newProject.Name, Project: newProject})
 		return c.Redirect(http.StatusSeeOther, fmt.Sprintf("/projects/%d", newProject.ID))
 	}
 }
@@ -129,11 +130,16 @@ func hookDeleteProject(db *ent.Client) echo.HandlerFunc {
 			slog.Error("error parsing project ID", "error", err)
 			return renderErrorPage(c, "Error parsing project ID", http.StatusBadRequest)
 		}
+		// Looked up first only so the audit log can name it
+		deleted, _ := db.Project.Get(c.Request().Context(), projIDInt)
 		// Also removes the schedules, webhooks and secrets that belong to the project
 		err = deleteProject(c.Request().Context(), db, projIDInt)
 		if err != nil {
 			slog.Error("error deleting project", "error", err)
 			return renderErrorPage(c, "Error deleting project", http.StatusInternalServerError)
+		}
+		if deleted != nil {
+			recordAudit(c, db, auditEntry{Action: "project.delete", TargetType: "project", TargetID: deleted.ID, TargetName: deleted.Name, Project: deleted})
 		}
 		slog.Info("deleted project", "project", projIDInt, "user", c.Get("userID"))
 		return c.Redirect(http.StatusSeeOther, "/")
@@ -192,6 +198,7 @@ func formEditProject(db *ent.Client) echo.HandlerFunc {
 			})
 		}
 		slog.Info("updated project", "project", p, "user", c.Get("userID"))
+		recordAudit(c, db, auditEntry{Action: "project.edit", TargetType: "project", TargetID: p.ID, TargetName: p.Name, Project: p})
 		return c.Redirect(http.StatusSeeOther, fmt.Sprintf("/projects/%d", projectIDInt))
 	}
 }

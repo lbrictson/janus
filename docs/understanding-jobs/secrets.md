@@ -6,6 +6,12 @@ Secrets are always scoped to the project level, you cannot share secrets across 
 
 Inside the project there is a "Secrets" button along the top table border.  Secrets have a name and value.
 
+Only users with the global [admin role](../user-management/user-roles.md) can add, view and delete secrets.  Editors of a
+project use its secrets in their scripts by name without being able to see the values on the Secrets page.  Bear in mind
+that anyone who can edit a job in the project can write a script that uses a secret.
+
+Adding and deleting a secret is written to the [audit log](../user-management/audit-log.md), without its value.
+
 ## Using a Secret
 
 Secrets are available to jobs as environment variables.  They are prefixed with `JANUS_SECRET_` and are always uppercased.

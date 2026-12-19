@@ -21,7 +21,8 @@ users to run scripts authored by more technical users.  Both adhoc and scheduled
 - **Job History**: view job history in the UI.
 - **Job versioning**: version jobs to allow for changes over time.
 - **Permissions**: group jobs into projects and set project permissions on a per user basis
-- **REST API**: interact with Janus via a REST API
+- **REST API**: run jobs, follow their output and cancel them from other tools
+- **Audit log**: see who ran, changed or deleted what
 - **Webhooks**: trigger jobs via webhooks
 - **Secrets**: store secrets in Janus and reference them in jobs
 - **Storage**: supports both sqlite and postgres databases

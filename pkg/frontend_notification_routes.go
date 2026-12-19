@@ -2,6 +2,7 @@ package pkg
 
 import (
 	"encoding/json"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"strconv"
@@ -216,6 +217,7 @@ func formCreateNotificationChannel(db *ent.Client) echo.HandlerFunc {
 			"name", channel.Name,
 			"type", channel.Type,
 		)
+		recordAudit(c, db, auditEntry{Action: "notification_channel.create", TargetType: "notification channel", TargetID: channel.ID, TargetName: channel.Name, Details: fmt.Sprintf("Type %s", channel.Type)})
 
 		return c.Redirect(http.StatusSeeOther, "/notifications")
 	}
@@ -255,8 +257,10 @@ func hookNotificationToggleStatus(db *ent.Client) echo.HandlerFunc {
 		}
 		if channel.Enabled {
 			channel.Update().SetEnabled(false).Save(c.Request().Context())
+			recordAudit(c, db, auditEntry{Action: "notification_channel.disable", TargetType: "notification channel", TargetID: channel.ID, TargetName: channel.Name})
 		} else {
 			channel.Update().SetEnabled(true).Save(c.Request().Context())
+			recordAudit(c, db, auditEntry{Action: "notification_channel.enable", TargetType: "notification channel", TargetID: channel.ID, TargetName: channel.Name})
 		}
 		return c.JSON(http.StatusOK, map[string]any{"status": "ok"})
 	}
@@ -270,11 +274,17 @@ func deleteNotificationChannel(db *ent.Client) echo.HandlerFunc {
 			return renderErrorPage(c, "Invalid channel ID", http.StatusBadRequest)
 		}
 
+		// Looked up first only so the audit log can name it
+		channelName := ""
+		if existing, getErr := db.NotificationChannel.Get(c.Request().Context(), channelID); getErr == nil {
+			channelName = existing.Name
+		}
 		err = db.NotificationChannel.DeleteOneID(channelID).Exec(c.Request().Context())
 		if err != nil {
 			slog.Error("error deleting notification channel", "error", err)
 			return renderErrorPage(c, "Error deleting notification channel", http.StatusInternalServerError)
 		}
+		recordAudit(c, db, auditEntry{Action: "notification_channel.delete", TargetType: "notification channel", TargetID: channelID, TargetName: channelName})
 		// Now delete it for any job that has it
 		jobsWithThisChannel, err := db.Job.Query().All(c.Request().Context())
 		if err != nil {
@@ -513,6 +523,7 @@ func formEditNotificationChannel(db *ent.Client) echo.HandlerFunc {
 			"name", updatedChannel.Name,
 			"type", updatedChannel.Type,
 		)
+		recordAudit(c, db, auditEntry{Action: "notification_channel.edit", TargetType: "notification channel", TargetID: updatedChannel.ID, TargetName: updatedChannel.Name})
 
 		return c.Redirect(http.StatusSeeOther, "/notifications")
 	}
@@ -540,6 +551,8 @@ func hookSendTestNotification(db *ent.Client, config Config) echo.HandlerFunc {
 			JobStatus:   notification_sender.TESTING,
 			JobDuration: "0ms",
 			CallbackURL: config.ServerURL,
+			Trigger:     "Web UI",
+			TriggeredBy: fmt.Sprint(c.Get("email")),
 		})
 		if err != nil {
 			slog.Error("error sending test notification", "error", err)

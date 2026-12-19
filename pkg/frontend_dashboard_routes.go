@@ -116,7 +116,7 @@ func calculateSuccessfulRunsLast24Hours(db *ent.Client) int {
 }
 
 func calculateFailedRunsLast24Hours(db *ent.Client) int {
-	jobFailedLast24Hours, err := db.JobHistory.Query().Where(jobhistory.WasSuccessful(false), jobhistory.CreatedAtGTE(time.Now().Add(-24*time.Hour)), jobhistory.DurationMsGTE(1)).Count(context.Background())
+	jobFailedLast24Hours, err := db.JobHistory.Query().Where(jobhistory.WasSuccessful(false), jobhistory.StatusNEQ("cancelled"), jobhistory.CreatedAtGTE(time.Now().Add(-24*time.Hour)), jobhistory.DurationMsGTE(1)).Count(context.Background())
 	if err != nil {
 		return 0
 	}

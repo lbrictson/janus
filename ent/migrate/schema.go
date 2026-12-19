@@ -11,12 +11,41 @@ var (
 	// AuditsColumns holds the columns for the "audits" table.
 	AuditsColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeInt, Increment: true},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "actor_email", Type: field.TypeString, Default: ""},
+		{Name: "actor_id", Type: field.TypeInt, Default: 0},
+		{Name: "source", Type: field.TypeString, Default: "web"},
+		{Name: "action", Type: field.TypeString, Default: ""},
+		{Name: "target_type", Type: field.TypeString, Default: ""},
+		{Name: "target_id", Type: field.TypeInt, Default: 0},
+		{Name: "target_name", Type: field.TypeString, Default: ""},
+		{Name: "project_id", Type: field.TypeInt, Default: 0},
+		{Name: "project_name", Type: field.TypeString, Default: ""},
+		{Name: "details", Type: field.TypeString, Size: 2147483647, Default: ""},
+		{Name: "ip_address", Type: field.TypeString, Default: ""},
 	}
 	// AuditsTable holds the schema information for the "audits" table.
 	AuditsTable = &schema.Table{
 		Name:       "audits",
 		Columns:    AuditsColumns,
 		PrimaryKey: []*schema.Column{AuditsColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "audit_created_at",
+				Unique:  false,
+				Columns: []*schema.Column{AuditsColumns[1]},
+			},
+			{
+				Name:    "audit_actor_email",
+				Unique:  false,
+				Columns: []*schema.Column{AuditsColumns[2]},
+			},
+			{
+				Name:    "audit_action",
+				Unique:  false,
+				Columns: []*schema.Column{AuditsColumns[5]},
+			},
+		},
 	}
 	// AuthConfigsColumns holds the columns for the "auth_configs" table.
 	AuthConfigsColumns = []*schema.Column{
@@ -82,6 +111,7 @@ var (
 		{Name: "description", Type: field.TypeString, Nullable: true},
 		{Name: "cron_schedule", Type: field.TypeString, Nullable: true},
 		{Name: "schedule_enabled", Type: field.TypeBool, Default: false},
+		{Name: "schedule_timezone", Type: field.TypeString, Nullable: true, Default: ""},
 		{Name: "allow_concurrent_runs", Type: field.TypeBool, Default: false},
 		{Name: "arguments", Type: field.TypeJSON, Nullable: true},
 		{Name: "requires_file_upload", Type: field.TypeBool, Default: false},
@@ -107,7 +137,7 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "jobs_projects_jobs",
-				Columns:    []*schema.Column{JobsColumns[20]},
+				Columns:    []*schema.Column{JobsColumns[21]},
 				RefColumns: []*schema.Column{ProjectsColumns[0]},
 				OnDelete:   schema.Cascade,
 			},
@@ -116,7 +146,7 @@ var (
 			{
 				Name:    "job_name_project_jobs",
 				Unique:  true,
-				Columns: []*schema.Column{JobsColumns[1], JobsColumns[20]},
+				Columns: []*schema.Column{JobsColumns[1], JobsColumns[21]},
 			},
 		},
 	}
@@ -189,6 +219,7 @@ var (
 		{Name: "script", Type: field.TypeString},
 		{Name: "cron_schedule", Type: field.TypeString, Nullable: true},
 		{Name: "schedule_enabled", Type: field.TypeBool},
+		{Name: "schedule_timezone", Type: field.TypeString, Nullable: true, Default: ""},
 		{Name: "allow_concurrent_runs", Type: field.TypeBool},
 		{Name: "arguments", Type: field.TypeJSON},
 		{Name: "requires_file_upload", Type: field.TypeBool},
@@ -203,7 +234,7 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "job_versions_jobs_versions",
-				Columns:    []*schema.Column{JobVersionsColumns[11]},
+				Columns:    []*schema.Column{JobVersionsColumns[12]},
 				RefColumns: []*schema.Column{JobsColumns[0]},
 				OnDelete:   schema.Cascade,
 			},

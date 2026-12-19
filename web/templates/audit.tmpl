@@ -1,3 +1,7 @@
+{{/*
+    The audit log: who did what and when, newest first. Admins only.
+    Filters are plain GET parameters so a filtered view can be bookmarked or shared.
+*/}}
 {{define "audit"}}
     <!DOCTYPE html>
     <html lang="en" data-bs-theme="dark">
@@ -8,121 +12,96 @@
         {{ template "head-assets" . }}
     </head>
     <body>
-    <!-- Navigation Header -->
     {{ template "shell-start" . }}
 
-    <!-- Main Content -->
-    <div class="container-fluid py-4">
-        <div class="row g-4">
-            <!-- Filter Column -->
-            <div class="col-12 col-md-3">
-                <div class="card">
-                    <div class="card-body">
-                        <h5 class="card-title mb-4">Filter Audit Log</h5>
-                        <form id="filterForm" method="GET">
-                            <div class="mb-3">
-                                <label for="email" class="form-label">Email</label>
-                                <input type="email" class="form-control" id="email" name="email"
-                                       value="{{.Filters.Email}}">
-                            </div>
-                            <div class="mb-3">
-                                <label for="jobId" class="form-label">Job ID</label>
-                                <input type="number" class="form-control" id="jobId" name="job_id"
-                                       value="{{.Filters.JobID}}">
-                            </div>
-                            <div class="mb-3">
-                                <label for="projectId" class="form-label">Project ID</label>
-                                <input type="number" class="form-control" id="projectId" name="project_id"
-                                       value="{{.Filters.ProjectID}}">
-                            </div>
-                            <div class="mb-3">
-                                <label for="startDate" class="form-label">Start Date</label>
-                                <input type="date" class="form-control" id="startDate" name="start_date"
-                                       value="{{.Filters.StartDate}}">
-                            </div>
-                            <div class="mb-3">
-                                <label for="endDate" class="form-label">End Date</label>
-                                <input type="date" class="form-control" id="endDate" name="end_date"
-                                       value="{{.Filters.EndDate}}">
-                            </div>
-                            <div class="d-grid">
-                                <button type="submit" class="btn btn-primary">Filter</button>
-                            </div>
-                        </form>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Audit Log Column -->
-            <div class="col-12 col-md-9">
-                <div class="card">
-                    <div class="card-body">
-                        <div class="d-flex justify-content-between align-items-center mb-4">
-                            <h5 class="card-title mb-0">Audit Log</h5>
-                            <input type="text" class="form-control w-auto" id="auditSearch"
-                                   placeholder="Search audit log..." onkeyup="filterAuditLog()">
-                        </div>
-
-                        <div class="table-responsive">
-                            <table class="table table-hover" id="auditTable">
-                                <thead>
-                                <tr>
-                                    <th>Time</th>
-                                    <th>Actor</th>
-                                    <th>Project</th>
-                                    <th>Job</th>
-                                    <th></th>
-                                </tr>
-                                </thead>
-                                <tbody>
-                                {{range .AuditLogs}}
-                                    <tr>
-                                        <td>{{.Time}}</td>
-                                        <td>{{.Actor}}</td>
-                                        <td>{{.Project}}</td>
-                                        <td>{{.Job}}</td>
-                                        <td>
-                                            <a href="/audit/{{.ID}}" class="btn btn-primary btn-sm">Details</a>
-                                        </td>
-                                    </tr>
-                                {{end}}
-                                </tbody>
-                            </table>
-                        </div>
-                    </div>
-                </div>
+    <div class="page">
+        <div class="page-header">
+            <div class="page-header-text">
+                <h1>Audit log</h1>
+                <p>Who did what, newest first. Scheduled and webhook runs are in each job's run history.</p>
             </div>
         </div>
+
+        <form class="panel audit-filters" method="GET" action="/audit">
+            <div>
+                <label for="auditActor" class="form-label">Person</label>
+                <input type="search" class="form-control" id="auditActor" name="actor" value="{{ .Filters.Actor }}" placeholder="Email contains">
+            </div>
+            <div>
+                <label for="auditAction" class="form-label">Action</label>
+                <select class="form-select" id="auditAction" name="action">
+                    <option value="">Any action</option>
+                    {{ range .Actions }}
+                        <option value="{{ .Value }}" {{ if eq .Value $.Filters.Action }}selected{{ end }}>{{ .Label }}</option>
+                    {{ end }}
+                </select>
+            </div>
+            <div>
+                <label for="auditSearch" class="form-label">Job, project or detail</label>
+                <input type="search" class="form-control" id="auditSearch" name="q" value="{{ .Filters.Search }}" placeholder="Contains">
+            </div>
+            <div>
+                <label for="auditFrom" class="form-label">From</label>
+                <input type="date" class="form-control" id="auditFrom" name="from" value="{{ .Filters.From }}">
+            </div>
+            <div>
+                <label for="auditTo" class="form-label">To</label>
+                <input type="date" class="form-control" id="auditTo" name="to" value="{{ .Filters.To }}">
+            </div>
+            <div class="audit-filter-actions">
+                <button type="submit" class="btn btn-primary">Filter</button>
+                {{ if .FiltersActive }}<a href="/audit" class="btn btn-outline-light">Clear</a>{{ end }}
+            </div>
+        </form>
+
+        <div class="panel panel-table">
+            <table class="table table-hover">
+                <thead>
+                <tr>
+                    <th scope="col">When</th>
+                    <th scope="col">Person</th>
+                    <th scope="col">Action</th>
+                    <th scope="col">On</th>
+                    <th scope="col">Details</th>
+                </tr>
+                </thead>
+                <tbody>
+                {{ range .Entries }}
+                    <tr>
+                        <td>
+                            <div class="text-nowrap">{{ timestamp .CreatedAt }}</div>
+                            <div class="cell-sub">{{ ago .CreatedAt }}</div>
+                        </td>
+                        <td>
+                            <div>{{ if .ActorEmail }}{{ .ActorEmail }}{{ else }}<span class="text-muted">Unknown</span>{{ end }}</div>
+                            <div class="cell-sub">{{ if eq .Source "api" }}API key{{ else }}Web{{ end }}{{ if .IPAddress }} · {{ .IPAddress }}{{ end }}</div>
+                        </td>
+                        <td>{{ .ActionLabel }}</td>
+                        <td>
+                            <div>{{ if .TargetName }}{{ .TargetName }}{{ else }}<span class="text-muted">—</span>{{ end }}</div>
+                            <div class="cell-sub">{{ .TargetType }}{{ if and .ProjectName (ne .TargetType "project") }} in {{ .ProjectName }}{{ end }}</div>
+                        </td>
+                        <td>{{ if .Details }}{{ .Details }}{{ else }}<span class="text-muted">—</span>{{ end }}</td>
+                    </tr>
+                {{ else }}
+                    <tr><td colspan="5" class="empty-state">{{ if .FiltersActive }}Nothing in the audit log matches these filters.{{ else }}Nothing has been recorded yet. Actions show up here as people take them.{{ end }}</td></tr>
+                {{ end }}
+                </tbody>
+            </table>
+        </div>
+
+        {{ if gt .Total 0 }}
+        <div class="audit-pager">
+            <span class="text-muted">Showing {{ .First }}–{{ .Last }} of {{ .Total }}</span>
+            <span class="flex-grow-1"></span>
+            {{ if .HasPrev }}<a class="btn btn-outline-light btn-sm" href="{{ .PrevURL }}">Newer</a>{{ end }}
+            {{ if .HasNext }}<a class="btn btn-outline-light btn-sm" href="{{ .NextURL }}">Older</a>{{ end }}
+        </div>
+        {{ end }}
     </div>
 
     {{ template "shell-end" . }}
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
-    <script>
-        function filterAuditLog() {
-            const input = document.getElementById('auditSearch');
-            const filter = input.value.toLowerCase();
-            const table = document.getElementById('auditTable');
-            const rows = table.getElementsByTagName('tr');
-
-            for (let i = 1; i < rows.length; i++) {
-                const cells = rows[i].getElementsByTagName('td');
-                let found = false;
-
-                for (let j = 0; j < cells.length - 1; j++) { // Skip the last cell (Details button)
-                    const cell = cells[j];
-                    if (cell) {
-                        const text = cell.textContent || cell.innerText;
-                        if (text.toLowerCase().indexOf(filter) > -1) {
-                            found = true;
-                            break;
-                        }
-                    }
-                }
-
-                rows[i].style.display = found ? '' : 'none';
-            }
-        }
-    </script>
     </body>
     </html>
 {{end}}

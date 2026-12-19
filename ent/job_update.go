@@ -101,6 +101,26 @@ func (_u *JobUpdate) SetNillableScheduleEnabled(v *bool) *JobUpdate {
 	return _u
 }
 
+// SetScheduleTimezone sets the "schedule_timezone" field.
+func (_u *JobUpdate) SetScheduleTimezone(v string) *JobUpdate {
+	_u.mutation.SetScheduleTimezone(v)
+	return _u
+}
+
+// SetNillableScheduleTimezone sets the "schedule_timezone" field if the given value is not nil.
+func (_u *JobUpdate) SetNillableScheduleTimezone(v *string) *JobUpdate {
+	if v != nil {
+		_u.SetScheduleTimezone(*v)
+	}
+	return _u
+}
+
+// ClearScheduleTimezone clears the value of the "schedule_timezone" field.
+func (_u *JobUpdate) ClearScheduleTimezone() *JobUpdate {
+	_u.mutation.ClearScheduleTimezone()
+	return _u
+}
+
 // SetAllowConcurrentRuns sets the "allow_concurrent_runs" field.
 func (_u *JobUpdate) SetAllowConcurrentRuns(v bool) *JobUpdate {
 	_u.mutation.SetAllowConcurrentRuns(v)
@@ -504,6 +524,12 @@ func (_u *JobUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	if value, ok := _u.mutation.ScheduleEnabled(); ok {
 		_spec.SetField(job.FieldScheduleEnabled, field.TypeBool, value)
 	}
+	if value, ok := _u.mutation.ScheduleTimezone(); ok {
+		_spec.SetField(job.FieldScheduleTimezone, field.TypeString, value)
+	}
+	if _u.mutation.ScheduleTimezoneCleared() {
+		_spec.ClearField(job.FieldScheduleTimezone, field.TypeString)
+	}
 	if value, ok := _u.mutation.AllowConcurrentRuns(); ok {
 		_spec.SetField(job.FieldAllowConcurrentRuns, field.TypeBool, value)
 	}
@@ -794,6 +820,26 @@ func (_u *JobUpdateOne) SetNillableScheduleEnabled(v *bool) *JobUpdateOne {
 	if v != nil {
 		_u.SetScheduleEnabled(*v)
 	}
+	return _u
+}
+
+// SetScheduleTimezone sets the "schedule_timezone" field.
+func (_u *JobUpdateOne) SetScheduleTimezone(v string) *JobUpdateOne {
+	_u.mutation.SetScheduleTimezone(v)
+	return _u
+}
+
+// SetNillableScheduleTimezone sets the "schedule_timezone" field if the given value is not nil.
+func (_u *JobUpdateOne) SetNillableScheduleTimezone(v *string) *JobUpdateOne {
+	if v != nil {
+		_u.SetScheduleTimezone(*v)
+	}
+	return _u
+}
+
+// ClearScheduleTimezone clears the value of the "schedule_timezone" field.
+func (_u *JobUpdateOne) ClearScheduleTimezone() *JobUpdateOne {
+	_u.mutation.ClearScheduleTimezone()
 	return _u
 }
 
@@ -1229,6 +1275,12 @@ func (_u *JobUpdateOne) sqlSave(ctx context.Context) (_node *Job, err error) {
 	}
 	if value, ok := _u.mutation.ScheduleEnabled(); ok {
 		_spec.SetField(job.FieldScheduleEnabled, field.TypeBool, value)
+	}
+	if value, ok := _u.mutation.ScheduleTimezone(); ok {
+		_spec.SetField(job.FieldScheduleTimezone, field.TypeString, value)
+	}
+	if _u.mutation.ScheduleTimezoneCleared() {
+		_spec.ClearField(job.FieldScheduleTimezone, field.TypeString)
 	}
 	if value, ok := _u.mutation.AllowConcurrentRuns(); ok {
 		_spec.SetField(job.FieldAllowConcurrentRuns, field.TypeBool, value)

@@ -209,6 +209,8 @@ a { text-underline-offset: 2px; }
 .status-success .status-dot { background: var(--jn-success); }
 .status-failed .status-dot { background: var(--jn-danger); }
 .status-running .status-dot { background: var(--jn-warning); box-shadow: 0 0 0 3px rgba(251, 191, 36, 0.18); animation: jn-pulse 1.6s ease-in-out infinite; }
+.status-cancelled { color: var(--jn-text-2); }
+.status-cancelled .status-dot { background: transparent; border: 2px solid var(--jn-text-3); }
 .status-none { color: var(--jn-text-2); }
 @keyframes jn-pulse { 50% { box-shadow: 0 0 0 6px rgba(251, 191, 36, 0.05); } }
 @media (prefers-reduced-motion: reduce) { .status-running .status-dot, .spinner-border, .loading-spinner { animation: none !important; } }
@@ -395,3 +397,10 @@ tr.is-current > * { background: var(--jn-surface-2) !important; }
 #arguments-container:empty::before { content: "No inputs. The job runs without asking anything."; display: block; color: var(--jn-text-3); padding: 4px 0; }
 .cron-preview { font-size: 13px; color: var(--jn-text-2); margin-top: 6px; min-height: 1.2em; }
 .panel-body h6, form .card-body h6 { font-size: 12px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--jn-text-3); }
+
+/* ---------- Audit log ---------- */
+
+.audit-filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 14px; align-items: end; padding: 18px; margin-bottom: 18px; }
+.audit-filters .form-label { margin-bottom: 4px; }
+.audit-filter-actions { display: flex; gap: 8px; }
+.audit-pager { display: flex; align-items: center; gap: 8px; margin-top: 14px; font-size: 13px; }

@@ -35,6 +35,10 @@ var (
 		Name: "janus_total_job_failures",
 		Help: "The total number of job failures",
 	})
+	totalJobCancellations = promauto.NewCounter(prometheus.CounterOpts{
+		Name: "janus_total_job_cancellations",
+		Help: "The total number of job runs cancelled by a person",
+	})
 	totalJobSuccesses = promauto.NewCounter(prometheus.CounterOpts{
 		Name: "janus_total_job_successes",
 		Help: "The total number of job successes",

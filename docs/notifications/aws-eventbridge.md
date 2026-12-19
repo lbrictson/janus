@@ -46,3 +46,28 @@ The AWS Access Key ID and Secret Access Key should be for an IAM user with the f
     ]
 }
 ```
+
+## Event Detail
+
+The `detail` of the event is JSON:
+
+```json
+{
+  "job_name": "nightly-backup",
+  "job_id": 12,
+  "project_name": "ops",
+  "run_id": 871,
+  "job_status": "Failure",
+  "job_duration": "2.41s",
+  "callback_url": "https://janus.example.com/projects/3/jobs/12/run/871",
+  "trigger": "Scheduler",
+  "triggered_by": "SYSTEM",
+  "exit_code": 1,
+  "output_tail": "copying files\ndisk full\n\nError: command failed: exit status 3",
+  "event_source_name": "janus"
+}
+```
+
+`job_status` is `Starting`, `Success`, `Failure` or `Cancelled`.  `output_tail` is only present when the run failed or was
+cancelled, and `cancelled_by` only when a person cancelled it.  See
+[what a notification says](../understanding-jobs/notifications.md#what-a-notification-says).
