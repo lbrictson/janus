@@ -48,6 +48,8 @@ var auditActionLabels = map[string]string{
 	"user.set_project_access":      "Changed project access",
 	"user.change_password":         "Changed own password",
 	"user.regenerate_api_key":      "Regenerated API key",
+	"oauth.connect":                "Connected app",
+	"oauth.disconnect":             "Disconnected app",
 	"settings.data_retention":      "Changed data retention",
 	"settings.smtp":                "Changed email settings",
 	"settings.jobs":                "Changed job settings",

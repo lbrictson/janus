@@ -12,6 +12,8 @@ import (
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
+	"github.com/lbrictson/janus/ent/oauthcode"
+	"github.com/lbrictson/janus/ent/oauthgrant"
 	"github.com/lbrictson/janus/ent/predicate"
 	"github.com/lbrictson/janus/ent/projectuser"
 	"github.com/lbrictson/janus/ent/user"
@@ -25,6 +27,8 @@ type UserQuery struct {
 	inters           []Interceptor
 	predicates       []predicate.User
 	withProjectUsers *ProjectUserQuery
+	withOauthGrants  *OauthGrantQuery
+	withOauthCodes   *OauthCodeQuery
 	// intermediate query (i.e. traversal path).
 	sql  *sql.Selector
 	path func(context.Context) (*sql.Selector, error)
@@ -76,6 +80,50 @@ func (_q *UserQuery) QueryProjectUsers() *ProjectUserQuery {
 			sqlgraph.From(user.Table, user.FieldID, selector),
 			sqlgraph.To(projectuser.Table, projectuser.FieldID),
 			sqlgraph.Edge(sqlgraph.O2M, false, user.ProjectUsersTable, user.ProjectUsersColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
+// QueryOauthGrants chains the current query on the "oauthGrants" edge.
+func (_q *UserQuery) QueryOauthGrants() *OauthGrantQuery {
+	query := (&OauthGrantClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(user.Table, user.FieldID, selector),
+			sqlgraph.To(oauthgrant.Table, oauthgrant.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, user.OauthGrantsTable, user.OauthGrantsColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
+// QueryOauthCodes chains the current query on the "oauthCodes" edge.
+func (_q *UserQuery) QueryOauthCodes() *OauthCodeQuery {
+	query := (&OauthCodeClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(user.Table, user.FieldID, selector),
+			sqlgraph.To(oauthcode.Table, oauthcode.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, user.OauthCodesTable, user.OauthCodesColumn),
 		)
 		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
 		return fromU, nil
@@ -276,6 +324,8 @@ func (_q *UserQuery) Clone() *UserQuery {
 		inters:           append([]Interceptor{}, _q.inters...),
 		predicates:       append([]predicate.User{}, _q.predicates...),
 		withProjectUsers: _q.withProjectUsers.Clone(),
+		withOauthGrants:  _q.withOauthGrants.Clone(),
+		withOauthCodes:   _q.withOauthCodes.Clone(),
 		// clone intermediate query.
 		sql:  _q.sql.Clone(),
 		path: _q.path,
@@ -290,6 +340,28 @@ func (_q *UserQuery) WithProjectUsers(opts ...func(*ProjectUserQuery)) *UserQuer
 		opt(query)
 	}
 	_q.withProjectUsers = query
+	return _q
+}
+
+// WithOauthGrants tells the query-builder to eager-load the nodes that are connected to
+// the "oauthGrants" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *UserQuery) WithOauthGrants(opts ...func(*OauthGrantQuery)) *UserQuery {
+	query := (&OauthGrantClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withOauthGrants = query
+	return _q
+}
+
+// WithOauthCodes tells the query-builder to eager-load the nodes that are connected to
+// the "oauthCodes" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *UserQuery) WithOauthCodes(opts ...func(*OauthCodeQuery)) *UserQuery {
+	query := (&OauthCodeClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withOauthCodes = query
 	return _q
 }
 
@@ -371,8 +443,10 @@ func (_q *UserQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*User, e
 	var (
 		nodes       = []*User{}
 		_spec       = _q.querySpec()
-		loadedTypes = [1]bool{
+		loadedTypes = [3]bool{
 			_q.withProjectUsers != nil,
+			_q.withOauthGrants != nil,
+			_q.withOauthCodes != nil,
 		}
 	)
 	_spec.ScanValues = func(columns []string) ([]any, error) {
@@ -397,6 +471,20 @@ func (_q *UserQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*User, e
 		if err := _q.loadProjectUsers(ctx, query, nodes,
 			func(n *User) { n.Edges.ProjectUsers = []*ProjectUser{} },
 			func(n *User, e *ProjectUser) { n.Edges.ProjectUsers = append(n.Edges.ProjectUsers, e) }); err != nil {
+			return nil, err
+		}
+	}
+	if query := _q.withOauthGrants; query != nil {
+		if err := _q.loadOauthGrants(ctx, query, nodes,
+			func(n *User) { n.Edges.OauthGrants = []*OauthGrant{} },
+			func(n *User, e *OauthGrant) { n.Edges.OauthGrants = append(n.Edges.OauthGrants, e) }); err != nil {
+			return nil, err
+		}
+	}
+	if query := _q.withOauthCodes; query != nil {
+		if err := _q.loadOauthCodes(ctx, query, nodes,
+			func(n *User) { n.Edges.OauthCodes = []*OauthCode{} },
+			func(n *User, e *OauthCode) { n.Edges.OauthCodes = append(n.Edges.OauthCodes, e) }); err != nil {
 			return nil, err
 		}
 	}
@@ -429,6 +517,68 @@ func (_q *UserQuery) loadProjectUsers(ctx context.Context, query *ProjectUserQue
 		node, ok := nodeids[*fk]
 		if !ok {
 			return fmt.Errorf(`unexpected referenced foreign-key "user_project_users" returned %v for node %v`, *fk, n.ID)
+		}
+		assign(node, n)
+	}
+	return nil
+}
+func (_q *UserQuery) loadOauthGrants(ctx context.Context, query *OauthGrantQuery, nodes []*User, init func(*User), assign func(*User, *OauthGrant)) error {
+	fks := make([]driver.Value, 0, len(nodes))
+	nodeids := make(map[int]*User)
+	for i := range nodes {
+		fks = append(fks, nodes[i].ID)
+		nodeids[nodes[i].ID] = nodes[i]
+		if init != nil {
+			init(nodes[i])
+		}
+	}
+	query.withFKs = true
+	query.Where(predicate.OauthGrant(func(s *sql.Selector) {
+		s.Where(sql.InValues(s.C(user.OauthGrantsColumn), fks...))
+	}))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		fk := n.user_oauth_grants
+		if fk == nil {
+			return fmt.Errorf(`foreign-key "user_oauth_grants" is nil for node %v`, n.ID)
+		}
+		node, ok := nodeids[*fk]
+		if !ok {
+			return fmt.Errorf(`unexpected referenced foreign-key "user_oauth_grants" returned %v for node %v`, *fk, n.ID)
+		}
+		assign(node, n)
+	}
+	return nil
+}
+func (_q *UserQuery) loadOauthCodes(ctx context.Context, query *OauthCodeQuery, nodes []*User, init func(*User), assign func(*User, *OauthCode)) error {
+	fks := make([]driver.Value, 0, len(nodes))
+	nodeids := make(map[int]*User)
+	for i := range nodes {
+		fks = append(fks, nodes[i].ID)
+		nodeids[nodes[i].ID] = nodes[i]
+		if init != nil {
+			init(nodes[i])
+		}
+	}
+	query.withFKs = true
+	query.Where(predicate.OauthCode(func(s *sql.Selector) {
+		s.Where(sql.InValues(s.C(user.OauthCodesColumn), fks...))
+	}))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		fk := n.user_oauth_codes
+		if fk == nil {
+			return fmt.Errorf(`foreign-key "user_oauth_codes" is nil for node %v`, n.ID)
+		}
+		node, ok := nodeids[*fk]
+		if !ok {
+			return fmt.Errorf(`unexpected referenced foreign-key "user_oauth_codes" returned %v for node %v`, *fk, n.ID)
 		}
 		assign(node, n)
 	}

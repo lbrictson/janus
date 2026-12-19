@@ -2,6 +2,7 @@ package pkg
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"html/template"
 	"io"
@@ -85,11 +86,6 @@ func formCreateJob(db *ent.Client) echo.HandlerFunc {
 			slog.Error("error binding form data", "error", err)
 			return renderErrorPage(c, "Invalid form data", http.StatusBadRequest)
 		}
-		// Default timeout if not set
-		if form.TimeoutSeconds == 0 {
-			form.TimeoutSeconds = 3600 // Default 1 hour
-		}
-
 		// Get project
 		projectIDInt, err := strconv.Atoi(projectID)
 		if err != nil {
@@ -105,32 +101,9 @@ func formCreateJob(db *ent.Client) echo.HandlerFunc {
 		}
 
 		// Process arguments from form data
-		needToScheduleCron := false
-		arguments, doesJobHaveArgumentWithoutDefaultValue, err := parseJobArgumentsForm(c.Request().Form)
+		arguments, _, err := parseJobArgumentsForm(c.Request().Form)
 		if err != nil {
 			return renderErrorPage(c, err.Error(), http.StatusBadRequest)
-		}
-		// The time zone is checked even while the schedule is off, so a bad one is never saved
-		scheduleTimezone := strings.TrimSpace(c.FormValue("schedule_timezone"))
-		if err := validateScheduleTimezone(scheduleTimezone); err != nil {
-			return renderErrorPage(c, "Error in schedule time zone: "+err.Error(), http.StatusBadRequest)
-		}
-		cronNextRunTime := time.Now()
-		if scheduleEnabled {
-			if doesJobHaveArgumentWithoutDefaultValue {
-				return renderErrorPage(c, "All arguments must have a default value when scheduling is enabled", http.StatusBadRequest)
-			}
-			if form.CronSchedule != "" {
-				n, cronParseError := parseJobSchedule(form.CronSchedule, scheduleTimezone)
-				if cronParseError != nil {
-					slog.Error("error parsing cron schedule", "error", cronParseError)
-					return renderErrorPage(c, "Error parsing cron schedule "+cronParseError.Error(), http.StatusBadRequest)
-				}
-				cronNextRunTime = n.Next(time.Now())
-			} else {
-				return renderErrorPage(c, "Cron schedule is required when schedule is enabled", http.StatusBadRequest)
-			}
-			needToScheduleCron = true
 		}
 		var startChannels []int
 		var successChannels []int
@@ -161,64 +134,33 @@ func formCreateJob(db *ent.Client) echo.HandlerFunc {
 				failureChannels = append(failureChannels, channelID)
 			}
 		}
-		// Create the job
-		job, err := db.Job.Create().
-			SetName(form.Name).
-			SetDescription(form.Description).
-			SetTimeoutSeconds(form.TimeoutSeconds).
-			SetCronSchedule(form.CronSchedule).
-			SetScheduleEnabled(scheduleEnabled).
-			SetScheduleTimezone(scheduleTimezone).
-			SetAllowConcurrentRuns(allowConcurrentRuns).
-			SetArguments(arguments).
-			SetRequiresFileUpload(requiresFileUpload).
-			SetNotifyOnStartChannelIds(startChannels).
-			SetNotifyOnSuccessChannelIds(successChannels).
-			SetNotifyOnFailureChannelIds(failureChannels).
-			SetProject(project).
-			SetScript(form.Script).
-			SetLastEditTime(time.Now()).
-			SetLastRunTime(time.Now()).
-			SetLastRunSuccess(true).
-			SetNextCronRunTime(cronNextRunTime).
-			Save(c.Request().Context())
-
-		if err != nil {
-			slog.Error("failed to create job",
-				"error", err,
-				"project_id", projectID,
-				"job_name", form.Name,
-			)
-			return renderErrorPage(c, "Error creating job", http.StatusInternalServerError)
+		job, err := createJob(c.Request().Context(), db, project, jobSpec{
+			Name:                      form.Name,
+			Description:               form.Description,
+			Script:                    form.Script,
+			TimeoutSeconds:            form.TimeoutSeconds,
+			CronSchedule:              form.CronSchedule,
+			ScheduleEnabled:           scheduleEnabled,
+			ScheduleTimezone:          strings.TrimSpace(c.FormValue("schedule_timezone")),
+			AllowConcurrentRuns:       allowConcurrentRuns,
+			RequiresFileUpload:        requiresFileUpload,
+			Arguments:                 arguments,
+			NotifyOnStartChannelIDs:   startChannels,
+			NotifyOnSuccessChannelIDs: successChannels,
+			NotifyOnFailureChannelIDs: failureChannels,
+		}, self.Email)
+		var inputErr *jobInputError
+		if errors.As(err, &inputErr) {
+			return renderErrorPage(c, inputErr.Error(), http.StatusBadRequest)
 		}
-
-		slog.Info("job created successfully",
-			"job_id", job.ID,
-			"project_id", projectID,
-			"job_name", form.Name,
-		)
-		if needToScheduleCron {
-			addCronJob(db, job)
+		if job != nil {
+			recordAudit(c, db, auditEntry{Action: "job.create", TargetType: "job", TargetID: job.ID, TargetName: job.Name, Project: project})
 		}
-		recordAudit(c, db, auditEntry{Action: "job.create", TargetType: "job", TargetID: job.ID, TargetName: job.Name, Project: project})
-		// Create the version
-		_, err = db.JobVersion.Create().
-			SetJob(job).
-			SetName(job.Name).
-			SetDescription(job.Description).
-			SetCronSchedule(job.CronSchedule).
-			SetScheduleEnabled(job.ScheduleEnabled).
-			SetScheduleTimezone(job.ScheduleTimezone).
-			SetScript(job.Script).
-			SetAllowConcurrentRuns(job.AllowConcurrentRuns).
-			SetArguments(arguments).
-			SetRequiresFileUpload(job.RequiresFileUpload).
-			SetChangedByEmail(self.Email).
-			SetCreatedAt(time.Now()).
-			Save(c.Request().Context())
-		if err != nil {
-			slog.Error("error creating job version", "error", err)
+		if errors.Is(err, errJobVersionNotSaved) {
 			return renderErrorPage(c, "Error creating job version", http.StatusInternalServerError)
+		}
+		if err != nil {
+			return renderErrorPage(c, "Error creating job", http.StatusInternalServerError)
 		}
 		// Redirect to the project view page
 		return c.Redirect(http.StatusSeeOther, fmt.Sprintf("/projects/%s", projectID))
@@ -254,40 +196,18 @@ func parseJobArgumentsForm(form url.Values) ([]schema.JobArgument, bool, error) 
 				allowedValues[j] = strings.TrimSpace(allowedValues[j])
 			}
 		}
-		if len(allowedValues) > 0 {
-			if defaultValue == "" {
-				return nil, false, fmt.Errorf("Default value is required for argument %s", argNames[i])
-			}
-			defaultValueValid := false
-			for _, v := range allowedValues {
-				if v == defaultValue {
-					defaultValueValid = true
-					break
-				}
-			}
-			if !defaultValueValid {
-				return nil, false, fmt.Errorf("Default value must be one of the allowed values for argument %s", argNames[i])
-			}
-		}
-		if defaultValue == "" {
-			hasArgumentWithoutDefault = true
-		}
-		argType := valueAt(argTypes, i)
-		if argType == "" {
-			argType = "string" // Default type
-		}
-		argument := schema.JobArgument{
+		argument, err := normalizeJobArgument(schema.JobArgument{
 			Name:          argNames[i],
-			Type:          argType,
+			Type:          valueAt(argTypes, i),
 			DefaultValue:  defaultValue,
 			AllowedValues: allowedValues,
 			Sensitive:     valueAt(argSensitive, i) == "true",
+		})
+		if err != nil {
+			return nil, false, err
 		}
-		// A default is used as is by schedules and webhooks, so it has to be a value a run would accept
-		if defaultValue != "" {
-			if err := validateArgumentValue(argument, defaultValue); err != nil {
-				return nil, false, fmt.Errorf("Default value is not valid. %s", err.Error())
-			}
+		if defaultValue == "" {
+			hasArgumentWithoutDefault = true
 		}
 		arguments = append(arguments, argument)
 	}

@@ -21,6 +21,9 @@ import (
 	"github.com/lbrictson/janus/ent/jobhistory"
 	"github.com/lbrictson/janus/ent/jobversion"
 	"github.com/lbrictson/janus/ent/notificationchannel"
+	"github.com/lbrictson/janus/ent/oauthclient"
+	"github.com/lbrictson/janus/ent/oauthcode"
+	"github.com/lbrictson/janus/ent/oauthgrant"
 	"github.com/lbrictson/janus/ent/project"
 	"github.com/lbrictson/janus/ent/projectuser"
 	"github.com/lbrictson/janus/ent/secret"
@@ -95,6 +98,9 @@ func checkColumn(t, c string) error {
 			jobhistory.Table:          jobhistory.ValidColumn,
 			jobversion.Table:          jobversion.ValidColumn,
 			notificationchannel.Table: notificationchannel.ValidColumn,
+			oauthclient.Table:         oauthclient.ValidColumn,
+			oauthcode.Table:           oauthcode.ValidColumn,
+			oauthgrant.Table:          oauthgrant.ValidColumn,
 			project.Table:             project.ValidColumn,
 			projectuser.Table:         projectuser.ValidColumn,
 			smtpconfig.Table:          smtpconfig.ValidColumn,

@@ -32,5 +32,10 @@ func (User) Edges() []ent.Edge {
 	return []ent.Edge{
 		edge.To("projectUsers", ProjectUser.Type).Annotations(entsql.Annotation{
 			OnDelete: entsql.Cascade}),
+		// Deleting a user takes away every app they connected
+		edge.To("oauthGrants", OauthGrant.Type).Annotations(entsql.Annotation{
+			OnDelete: entsql.Cascade}),
+		edge.To("oauthCodes", OauthCode.Type).Annotations(entsql.Annotation{
+			OnDelete: entsql.Cascade}),
 	}
 }

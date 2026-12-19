@@ -33,6 +33,15 @@ type JobVersion func(*sql.Selector)
 // NotificationChannel is the predicate function for notificationchannel builders.
 type NotificationChannel func(*sql.Selector)
 
+// OauthClient is the predicate function for oauthclient builders.
+type OauthClient func(*sql.Selector)
+
+// OauthCode is the predicate function for oauthcode builders.
+type OauthCode func(*sql.Selector)
+
+// OauthGrant is the predicate function for oauthgrant builders.
+type OauthGrant func(*sql.Selector)
+
 // Project is the predicate function for project builders.
 type Project func(*sql.Selector)
 

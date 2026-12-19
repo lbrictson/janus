@@ -21,3 +21,4 @@ environment.
 | JANUS_SESSION_NAME    | Name of the cookie for authentication tracking           | janus                 |
 | JANUS_BRAND_NAME      | Controls the site name and brand name                    | Janus                 |
 | JANUS_SMTP_SKIP_TLS_VERIFY | Skip certificate checks for the SMTP server (self-signed certificates) | false       |
+| JANUS_DISABLE_MCP | Turn off the [MCP server](../mcp.md) for AI agents and its sign in endpoints | false       |

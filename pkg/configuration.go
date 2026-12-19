@@ -24,6 +24,8 @@ type Config struct {
 	BrandName       string `envconfig:"JANUS_BRAND_NAME" default:"Janus"`
 	// SMTPSkipTLSVerify turns off certificate checks for the SMTP server, for servers with a self-signed certificate
 	SMTPSkipTLSVerify bool `envconfig:"JANUS_SMTP_SKIP_TLS_VERIFY" default:"false"`
+	// DisableMCP turns off the MCP endpoint for AI agents and the OAuth endpoints its clients sign in through
+	DisableMCP bool `envconfig:"JANUS_DISABLE_MCP" default:"false"`
 }
 
 func LoadConfig() (*Config, error) {

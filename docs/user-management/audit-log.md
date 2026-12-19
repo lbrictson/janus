@@ -15,11 +15,13 @@ The audit log records what people do in Janus: who did it, when, from where and 
 | Notification channels | Create, edit, enable, disable, delete                                                        |
 | Users                 | Create, delete, change role, reset password, change project access, change own password, regenerate API key |
 | Settings              | Data retention, email (SMTP), job settings, security                                         |
+| Connected apps        | Connect an app (approve an AI assistant), disconnect an app                                  |
 
-Each entry has the time, the person, whether they used the web UI or an API key, their IP address, the thing the action was
+Each entry has the time, the person, whether they used the web UI, an API key or an AI assistant (MCP), their IP address, the thing the action was
 about and a short detail such as `Started run #42` or `Access changed from no access to run jobs`.
 
 Actions made through the [REST API](../api.md) are recorded the same way as actions in the web UI.
+So are actions an AI assistant makes through the [MCP server](../mcp.md), with the name of the app it came through in the detail.
 
 ## What is not recorded
 

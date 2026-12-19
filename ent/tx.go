@@ -30,6 +30,12 @@ type Tx struct {
 	JobVersion *JobVersionClient
 	// NotificationChannel is the client for interacting with the NotificationChannel builders.
 	NotificationChannel *NotificationChannelClient
+	// OauthClient is the client for interacting with the OauthClient builders.
+	OauthClient *OauthClientClient
+	// OauthCode is the client for interacting with the OauthCode builders.
+	OauthCode *OauthCodeClient
+	// OauthGrant is the client for interacting with the OauthGrant builders.
+	OauthGrant *OauthGrantClient
 	// Project is the client for interacting with the Project builders.
 	Project *ProjectClient
 	// ProjectUser is the client for interacting with the ProjectUser builders.
@@ -180,6 +186,9 @@ func (tx *Tx) init() {
 	tx.JobHistory = NewJobHistoryClient(tx.config)
 	tx.JobVersion = NewJobVersionClient(tx.config)
 	tx.NotificationChannel = NewNotificationChannelClient(tx.config)
+	tx.OauthClient = NewOauthClientClient(tx.config)
+	tx.OauthCode = NewOauthCodeClient(tx.config)
+	tx.OauthGrant = NewOauthGrantClient(tx.config)
 	tx.Project = NewProjectClient(tx.config)
 	tx.ProjectUser = NewProjectUserClient(tx.config)
 	tx.SMTPConfig = NewSMTPConfigClient(tx.config)

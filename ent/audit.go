@@ -23,7 +23,7 @@ type Audit struct {
 	ActorEmail string `json:"actor_email,omitempty"`
 	// ActorID holds the value of the "actor_id" field.
 	ActorID int `json:"actor_id,omitempty"`
-	// How the action was made: web or api
+	// How the action was made: web, api or mcp
 	Source string `json:"source,omitempty"`
 	// What happened, for example job.run or user.delete
 	Action string `json:"action,omitempty"`

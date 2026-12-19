@@ -14,6 +14,9 @@ import (
 	"github.com/lbrictson/janus/ent/jobhistory"
 	"github.com/lbrictson/janus/ent/jobversion"
 	"github.com/lbrictson/janus/ent/notificationchannel"
+	"github.com/lbrictson/janus/ent/oauthclient"
+	"github.com/lbrictson/janus/ent/oauthcode"
+	"github.com/lbrictson/janus/ent/oauthgrant"
 	"github.com/lbrictson/janus/ent/projectuser"
 	"github.com/lbrictson/janus/ent/schema"
 	"github.com/lbrictson/janus/ent/secret"
@@ -249,6 +252,64 @@ func init() {
 	notificationchannelDescRetryCount := notificationchannelFields[7].Descriptor()
 	// notificationchannel.DefaultRetryCount holds the default value on creation for the retry_count field.
 	notificationchannel.DefaultRetryCount = notificationchannelDescRetryCount.Default.(int)
+	oauthclientFields := schema.OauthClient{}.Fields()
+	_ = oauthclientFields
+	// oauthclientDescName is the schema descriptor for name field.
+	oauthclientDescName := oauthclientFields[1].Descriptor()
+	// oauthclient.DefaultName holds the default value on creation for the name field.
+	oauthclient.DefaultName = oauthclientDescName.Default.(string)
+	// oauthclientDescCreatedAt is the schema descriptor for created_at field.
+	oauthclientDescCreatedAt := oauthclientFields[3].Descriptor()
+	// oauthclient.DefaultCreatedAt holds the default value on creation for the created_at field.
+	oauthclient.DefaultCreatedAt = oauthclientDescCreatedAt.Default.(func() time.Time)
+	// oauthclientDescLastUsedAt is the schema descriptor for last_used_at field.
+	oauthclientDescLastUsedAt := oauthclientFields[4].Descriptor()
+	// oauthclient.DefaultLastUsedAt holds the default value on creation for the last_used_at field.
+	oauthclient.DefaultLastUsedAt = oauthclientDescLastUsedAt.Default.(func() time.Time)
+	oauthcodeFields := schema.OauthCode{}.Fields()
+	_ = oauthcodeFields
+	// oauthcodeDescClientName is the schema descriptor for client_name field.
+	oauthcodeDescClientName := oauthcodeFields[2].Descriptor()
+	// oauthcode.DefaultClientName holds the default value on creation for the client_name field.
+	oauthcode.DefaultClientName = oauthcodeDescClientName.Default.(string)
+	// oauthcodeDescScope is the schema descriptor for scope field.
+	oauthcodeDescScope := oauthcodeFields[5].Descriptor()
+	// oauthcode.DefaultScope holds the default value on creation for the scope field.
+	oauthcode.DefaultScope = oauthcodeDescScope.Default.(string)
+	// oauthcodeDescResource is the schema descriptor for resource field.
+	oauthcodeDescResource := oauthcodeFields[6].Descriptor()
+	// oauthcode.DefaultResource holds the default value on creation for the resource field.
+	oauthcode.DefaultResource = oauthcodeDescResource.Default.(string)
+	// oauthcodeDescCreatedAt is the schema descriptor for created_at field.
+	oauthcodeDescCreatedAt := oauthcodeFields[8].Descriptor()
+	// oauthcode.DefaultCreatedAt holds the default value on creation for the created_at field.
+	oauthcode.DefaultCreatedAt = oauthcodeDescCreatedAt.Default.(func() time.Time)
+	oauthgrantFields := schema.OauthGrant{}.Fields()
+	_ = oauthgrantFields
+	// oauthgrantDescClientName is the schema descriptor for client_name field.
+	oauthgrantDescClientName := oauthgrantFields[1].Descriptor()
+	// oauthgrant.DefaultClientName holds the default value on creation for the client_name field.
+	oauthgrant.DefaultClientName = oauthgrantDescClientName.Default.(string)
+	// oauthgrantDescScope is the schema descriptor for scope field.
+	oauthgrantDescScope := oauthgrantFields[2].Descriptor()
+	// oauthgrant.DefaultScope holds the default value on creation for the scope field.
+	oauthgrant.DefaultScope = oauthgrantDescScope.Default.(string)
+	// oauthgrantDescResource is the schema descriptor for resource field.
+	oauthgrantDescResource := oauthgrantFields[3].Descriptor()
+	// oauthgrant.DefaultResource holds the default value on creation for the resource field.
+	oauthgrant.DefaultResource = oauthgrantDescResource.Default.(string)
+	// oauthgrantDescPreviousRefreshTokenHash is the schema descriptor for previous_refresh_token_hash field.
+	oauthgrantDescPreviousRefreshTokenHash := oauthgrantFields[7].Descriptor()
+	// oauthgrant.DefaultPreviousRefreshTokenHash holds the default value on creation for the previous_refresh_token_hash field.
+	oauthgrant.DefaultPreviousRefreshTokenHash = oauthgrantDescPreviousRefreshTokenHash.Default.(string)
+	// oauthgrantDescCreatedAt is the schema descriptor for created_at field.
+	oauthgrantDescCreatedAt := oauthgrantFields[9].Descriptor()
+	// oauthgrant.DefaultCreatedAt holds the default value on creation for the created_at field.
+	oauthgrant.DefaultCreatedAt = oauthgrantDescCreatedAt.Default.(func() time.Time)
+	// oauthgrantDescLastUsedAt is the schema descriptor for last_used_at field.
+	oauthgrantDescLastUsedAt := oauthgrantFields[10].Descriptor()
+	// oauthgrant.DefaultLastUsedAt holds the default value on creation for the last_used_at field.
+	oauthgrant.DefaultLastUsedAt = oauthgrantDescLastUsedAt.Default.(func() time.Time)
 	projectuserFields := schema.ProjectUser{}.Fields()
 	_ = projectuserFields
 	// projectuserDescCanEdit is the schema descriptor for can_edit field.

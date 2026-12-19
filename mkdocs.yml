@@ -43,4 +43,5 @@ nav:
     - Runtime Config: configuration/runtime-config.md
     - Admin Config: configuration/admin-config.md
   - REST API: api.md
+  - AI Agents (MCP): mcp.md
   - FAQ: faq.md
