@@ -92,7 +92,7 @@ func loginForm(db *ent.Client, config *Config) echo.HandlerFunc {
 		slog.Info("user logged in", "email", form.Email)
 		recordAudit(c, db, auditEntry{Action: "login", TargetType: "user", TargetID: u.ID, TargetName: u.Email, ActorEmail: u.Email, ActorID: u.ID, Details: "Signed in with a password"})
 		loginSuccesses.Inc()
-		return createNewSessionAndRedirect(c, "/", u)
+		return createNewSessionAndRedirect(c, takeLoginReturn(c), u)
 	}
 }
 
@@ -241,12 +241,12 @@ func completeSSOAuth(db *ent.Client) echo.HandlerFunc {
 				return renderErrorPage(c, "Failed to create user", http.StatusInternalServerError)
 			}
 			recordAudit(c, db, auditEntry{Action: "login", TargetType: "user", TargetID: usr.ID, TargetName: usr.Email, ActorEmail: usr.Email, ActorID: usr.ID, Details: "First sign in with single sign-on, account created"})
-			return createNewSessionAndRedirect(c, "/", usr)
+			return createNewSessionAndRedirect(c, takeLoginReturn(c), usr)
 		}
 		// Save the user to the session
 		db.User.Update().Where(user.IDEQ(existingUser.ID)).SetIsSSO(true).Save(ctx)
 		recordAudit(c, db, auditEntry{Action: "login", TargetType: "user", TargetID: existingUser.ID, TargetName: existingUser.Email, ActorEmail: existingUser.Email, ActorID: existingUser.ID, Details: "Signed in with single sign-on"})
-		return createNewSessionAndRedirect(c, "/", existingUser)
+		return createNewSessionAndRedirect(c, takeLoginReturn(c), existingUser)
 	}
 }
 

@@ -55,6 +55,7 @@
                 <ul class="dropdown-menu">
                     <li><a class="dropdown-item" href="/profile/password">Change password</a></li>
                     <li><a class="dropdown-item" href="/profile/api-key">API key</a></li>
+                    {{ if .MCPEnabled }}<li><a class="dropdown-item" href="/profile/connected-apps">Connected apps</a></li>{{ end }}
                     <li><hr class="dropdown-divider"></li>
                     <li><a class="dropdown-item text-danger" href="/logout">Log out</a></li>
                 </ul>

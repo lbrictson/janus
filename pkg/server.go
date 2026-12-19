@@ -197,6 +197,11 @@ func RunServer(config *Config, db *ent.Client) {
 	apiV1.GET("/job/:id/run", apiGetJobRuns(db, *config))
 	apiV1.GET("/run/:id", apiGetRun(db, *config))
 	apiV1.POST("/run/:id/cancel", apiCancelRun(db, *config))
+	// MCP endpoint for AI agents, with the OAuth endpoints its clients sign in through
+	if !config.DisableMCP {
+		registerMCPRoutes(e, db, config)
+		go RunOAuthCleaner(db)
+	}
 	// Configure SSO
 	key := authC.SessionKey
 	if err := os.MkdirAll(ssoSessionDir, 0700); err != nil {
@@ -274,6 +279,7 @@ func (r *Renderer) Render(w io.Writer, name string, data interface{}, c echo.Con
 	templateData["userID"] = c.Get("userID")
 	templateData["email"] = c.Get("email")
 	templateData["BrandName"] = r.config.BrandName
+	templateData["MCPEnabled"] = !r.config.DisableMCP
 	templateData["CurrentPath"] = ""
 	if c.Request() != nil && c.Request().URL != nil {
 		templateData["CurrentPath"] = c.Request().URL.Path

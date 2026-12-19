@@ -398,6 +398,52 @@ func HasProjectUsersWith(preds ...predicate.ProjectUser) predicate.User {
 	})
 }
 
+// HasOauthGrants applies the HasEdge predicate on the "oauthGrants" edge.
+func HasOauthGrants() predicate.User {
+	return predicate.User(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, OauthGrantsTable, OauthGrantsColumn),
+		)
+		sqlgraph.HasNeighbors(s, step)
+	})
+}
+
+// HasOauthGrantsWith applies the HasEdge predicate on the "oauthGrants" edge with a given conditions (other predicates).
+func HasOauthGrantsWith(preds ...predicate.OauthGrant) predicate.User {
+	return predicate.User(func(s *sql.Selector) {
+		step := newOauthGrantsStep()
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
+}
+
+// HasOauthCodes applies the HasEdge predicate on the "oauthCodes" edge.
+func HasOauthCodes() predicate.User {
+	return predicate.User(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, OauthCodesTable, OauthCodesColumn),
+		)
+		sqlgraph.HasNeighbors(s, step)
+	})
+}
+
+// HasOauthCodesWith applies the HasEdge predicate on the "oauthCodes" edge with a given conditions (other predicates).
+func HasOauthCodesWith(preds ...predicate.OauthCode) predicate.User {
+	return predicate.User(func(s *sql.Selector) {
+		step := newOauthCodesStep()
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
+}
+
 // And groups predicates with the AND operator between them.
 func And(predicates ...predicate.User) predicate.User {
 	return predicate.User(sql.AndPredicates(predicates...))

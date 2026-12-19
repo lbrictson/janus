@@ -27,33 +27,55 @@ type auditEntry struct {
 	ActorID    int
 }
 
+// auditActor is who did something and how their request reached Janus
+type auditActor struct {
+	Email string
+	ID    int
+	// Source is web, api or mcp
+	Source string
+	IP     string
+	// App names the MCP client the request came through, when it came through one that
+	// signed in with OAuth
+	App string
+}
+
 // recordAudit writes an entry to the audit log. Failing to write one is logged and
 // otherwise ignored: the action it describes has already happened.
 func recordAudit(c echo.Context, db *ent.Client, entry auditEntry) {
-	actorEmail := entry.ActorEmail
-	actorID := entry.ActorID
-	if actorEmail == "" {
-		actorEmail, _ = c.Get("email").(string)
-		actorID, _ = c.Get("userID").(int)
+	actor := auditActor{Email: entry.ActorEmail, ID: entry.ActorID, Source: "web"}
+	if actor.Email == "" {
+		actor.Email, _ = c.Get("email").(string)
+		actor.ID, _ = c.Get("userID").(int)
 	}
-	source := "web"
-	ip := ""
 	if c.Request() != nil {
 		if c.Request().URL != nil && strings.HasPrefix(c.Request().URL.Path, "/api/") {
-			source = "api"
+			actor.Source = "api"
 		}
-		ip = c.RealIP()
+		actor.IP = c.RealIP()
+	}
+	recordAuditAs(db, actor, entry)
+}
+
+// recordAuditAs is recordAudit for code that has no echo.Context to read the actor from,
+// such as an MCP tool
+func recordAuditAs(db *ent.Client, actor auditActor, entry auditEntry) {
+	details := entry.Details
+	if actor.App != "" {
+		if details != "" {
+			details += ". "
+		}
+		details += "Through " + actor.App
 	}
 	create := db.Audit.Create().
-		SetActorEmail(actorEmail).
-		SetActorID(actorID).
-		SetSource(source).
+		SetActorEmail(actor.Email).
+		SetActorID(actor.ID).
+		SetSource(actor.Source).
 		SetAction(entry.Action).
 		SetTargetType(entry.TargetType).
 		SetTargetID(entry.TargetID).
 		SetTargetName(entry.TargetName).
-		SetDetails(entry.Details).
-		SetIPAddress(ip)
+		SetDetails(details).
+		SetIPAddress(actor.IP)
 	if entry.Project != nil {
 		create = create.SetProjectID(entry.Project.ID).SetProjectName(entry.Project.Name)
 	}

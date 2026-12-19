@@ -21,3 +21,5 @@ environment.
 | JANUS_SESSION_NAME    | Name of the cookie for authentication tracking           | janus                 |
 | JANUS_BRAND_NAME      | Controls the site name and brand name                    | Janus                 |
 | JANUS_SMTP_SKIP_TLS_VERIFY | Skip certificate checks for the SMTP server (self-signed certificates) | false       |
+| JANUS_DISABLE_MCP | Turn off the [MCP server](../mcp.md) for AI agents and its sign in endpoints | false       |
+| JANUS_MCP_MAX_REQUEST_MB | Largest request the [MCP server](../mcp.md#files-and-request-size) reads, in megabytes.  A file sent with a run counts a third more than its size | 64          |

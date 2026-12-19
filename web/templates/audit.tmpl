@@ -74,7 +74,7 @@
                         </td>
                         <td>
                             <div>{{ if .ActorEmail }}{{ .ActorEmail }}{{ else }}<span class="text-muted">Unknown</span>{{ end }}</div>
-                            <div class="cell-sub">{{ if eq .Source "api" }}API key{{ else }}Web{{ end }}{{ if .IPAddress }} · {{ .IPAddress }}{{ end }}</div>
+                            <div class="cell-sub">{{ if eq .Source "api" }}API key{{ else if eq .Source "mcp" }}MCP{{ else }}Web{{ end }}{{ if .IPAddress }} · {{ .IPAddress }}{{ end }}</div>
                         </td>
                         <td>{{ .ActionLabel }}</td>
                         <td>

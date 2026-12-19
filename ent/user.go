@@ -43,9 +43,13 @@ type User struct {
 type UserEdges struct {
 	// ProjectUsers holds the value of the projectUsers edge.
 	ProjectUsers []*ProjectUser `json:"projectUsers,omitempty"`
+	// OauthGrants holds the value of the oauthGrants edge.
+	OauthGrants []*OauthGrant `json:"oauthGrants,omitempty"`
+	// OauthCodes holds the value of the oauthCodes edge.
+	OauthCodes []*OauthCode `json:"oauthCodes,omitempty"`
 	// loadedTypes holds the information for reporting if a
 	// type was loaded (or requested) in eager-loading or not.
-	loadedTypes [1]bool
+	loadedTypes [3]bool
 }
 
 // ProjectUsersOrErr returns the ProjectUsers value or an error if the edge
@@ -55,6 +59,24 @@ func (e UserEdges) ProjectUsersOrErr() ([]*ProjectUser, error) {
 		return e.ProjectUsers, nil
 	}
 	return nil, &NotLoadedError{edge: "projectUsers"}
+}
+
+// OauthGrantsOrErr returns the OauthGrants value or an error if the edge
+// was not loaded in eager-loading.
+func (e UserEdges) OauthGrantsOrErr() ([]*OauthGrant, error) {
+	if e.loadedTypes[1] {
+		return e.OauthGrants, nil
+	}
+	return nil, &NotLoadedError{edge: "oauthGrants"}
+}
+
+// OauthCodesOrErr returns the OauthCodes value or an error if the edge
+// was not loaded in eager-loading.
+func (e UserEdges) OauthCodesOrErr() ([]*OauthCode, error) {
+	if e.loadedTypes[2] {
+		return e.OauthCodes, nil
+	}
+	return nil, &NotLoadedError{edge: "oauthCodes"}
 }
 
 // scanValues returns the types for scanning values from sql.Rows.
@@ -157,6 +179,16 @@ func (_m *User) Value(name string) (ent.Value, error) {
 // QueryProjectUsers queries the "projectUsers" edge of the User entity.
 func (_m *User) QueryProjectUsers() *ProjectUserQuery {
 	return NewUserClient(_m.config).QueryProjectUsers(_m)
+}
+
+// QueryOauthGrants queries the "oauthGrants" edge of the User entity.
+func (_m *User) QueryOauthGrants() *OauthGrantQuery {
+	return NewUserClient(_m.config).QueryOauthGrants(_m)
+}
+
+// QueryOauthCodes queries the "oauthCodes" edge of the User entity.
+func (_m *User) QueryOauthCodes() *OauthCodeQuery {
+	return NewUserClient(_m.config).QueryOauthCodes(_m)
 }
 
 // Update returns a builder for updating this User.

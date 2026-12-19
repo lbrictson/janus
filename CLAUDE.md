@@ -21,9 +21,12 @@ Janus is a Job (script) runner web application designed for non-technical users 
 - **Route Handlers**: `pkg/frontend_*_routes.go` files contain all HTTP handlers
 - **Job Execution**: `pkg/job_runner.go` - Handles script execution, output capture and cancelling a run in progress (`cancelRun`)
 - **Starting Runs**: `pkg/runs.go` - `startRun` is the one place a person's run is started (web form and API); `resolveRunArguments` validates argument values on the server
-- **Audit Log**: `pkg/audit.go` - call `recordAudit` from any handler that changes something; add the action's label to `auditActionLabels` in `pkg/frontend_audit_routes.go`
+- **Creating Jobs**: `pkg/jobs.go` - `createJob` is the one place a job is created and `updateJob` the one place it is edited (web form and MCP; restoring a version is separate, in `frontend_version_routes.go`); `normalizeJobArgument` checks an argument
+- **MCP Server**: `pkg/mcp_server.go` serves `/mcp` (streamable HTTP, stateless, official Go SDK) and authenticates each request with an OAuth access token or an API key; the tools are in `pkg/mcp_tools.go`. Tools get the caller as an `mcpCaller`, check project permissions themselves and write audit entries with `t.audit`
+- **OAuth for MCP clients**: `pkg/oauth.go` (clients, PKCE, codes, token rotation, cleanup) and `pkg/oauth_routes.go` (discovery, `/oauth/register`, `/oauth/authorize`, `/oauth/token`, and `registerMCPRoutes`, which puts all of this on the router). Janus is its own authorization server; only hashes of codes and tokens are stored. Documented in `docs/mcp.md`
+- **Audit Log**: `pkg/audit.go` - call `recordAudit` from any handler that changes something (`recordAuditAs` where there is no `echo.Context`); add the action's label to `auditActionLabels` in `pkg/frontend_audit_routes.go`
 - **Background Tasks**: `pkg/background_jobs.go` and `pkg/crons.go` - Manages scheduled and recurring jobs
-- **Database Models**: `ent/schema/` directory contains all entity definitions (14 models including Job, Project, User, JobHistory, Secret, NotificationChannel)
+- **Database Models**: `ent/schema/` directory contains all entity definitions (17 models including Job, Project, User, JobHistory, Secret, NotificationChannel)
 - **Configuration**: `pkg/configuration.go` - Environment-based configuration using envconfig
 - **Authentication**: `pkg/frontend_auth_routes.go` - Handles local and SSO authentication flows
 - **Metrics**: `pkg/metrics.go` - Prometheus metrics collection and exposure
@@ -109,6 +112,8 @@ Key configuration is done through environment variables (all prefixed with `JANU
 - `JANUS_DEVELOPMENT_MODE` - Enable development features (default: false)
 - `JANUS_METRICS_PORT` - Prometheus metrics port (default: 8081)
 - `JANUS_SMTP_SKIP_TLS_VERIFY` - Skip certificate checks for the SMTP server, for self-signed certificates (default: false)
+- `JANUS_DISABLE_MCP` - Turn off the MCP endpoint and the OAuth endpoints its clients sign in through (default: false)
+- `JANUS_MCP_MAX_REQUEST_MB` - Largest request `/mcp` reads, in megabytes; `run_job` carries a job's file inside the request as base64 (default: 64)
 
 ## Project Structure
 

@@ -9,7 +9,7 @@ import (
 )
 
 // Audit holds the schema definition for the Audit entity.
-// An audit entry records one thing a person (or an API key) did. It keeps the names of
+// An audit entry records one thing a person (or an API key, or an app they connected) did. It keeps the names of
 // the things it refers to rather than edges to them, so it still reads correctly after
 // the user, project or job has been deleted.
 type Audit struct {
@@ -28,7 +28,7 @@ func (Audit) Fields() []ent.Field {
 			Default(0),
 		field.String("source").
 			Default("web").
-			Comment("How the action was made: web or api"),
+			Comment("How the action was made: web, api or mcp"),
 		field.String("action").
 			Default("").
 			Comment("What happened, for example job.run or user.delete"),

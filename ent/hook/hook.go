@@ -117,6 +117,42 @@ func (f NotificationChannelFunc) Mutate(ctx context.Context, m ent.Mutation) (en
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.NotificationChannelMutation", m)
 }
 
+// The OauthClientFunc type is an adapter to allow the use of ordinary
+// function as OauthClient mutator.
+type OauthClientFunc func(context.Context, *ent.OauthClientMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f OauthClientFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.OauthClientMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.OauthClientMutation", m)
+}
+
+// The OauthCodeFunc type is an adapter to allow the use of ordinary
+// function as OauthCode mutator.
+type OauthCodeFunc func(context.Context, *ent.OauthCodeMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f OauthCodeFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.OauthCodeMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.OauthCodeMutation", m)
+}
+
+// The OauthGrantFunc type is an adapter to allow the use of ordinary
+// function as OauthGrant mutator.
+type OauthGrantFunc func(context.Context, *ent.OauthGrantMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f OauthGrantFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.OauthGrantMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.OauthGrantMutation", m)
+}
+
 // The ProjectFunc type is an adapter to allow the use of ordinary
 // function as Project mutator.
 type ProjectFunc func(context.Context, *ent.ProjectMutation) (ent.Value, error)

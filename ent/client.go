@@ -24,6 +24,9 @@ import (
 	"github.com/lbrictson/janus/ent/jobhistory"
 	"github.com/lbrictson/janus/ent/jobversion"
 	"github.com/lbrictson/janus/ent/notificationchannel"
+	"github.com/lbrictson/janus/ent/oauthclient"
+	"github.com/lbrictson/janus/ent/oauthcode"
+	"github.com/lbrictson/janus/ent/oauthgrant"
 	"github.com/lbrictson/janus/ent/project"
 	"github.com/lbrictson/janus/ent/projectuser"
 	"github.com/lbrictson/janus/ent/secret"
@@ -54,6 +57,12 @@ type Client struct {
 	JobVersion *JobVersionClient
 	// NotificationChannel is the client for interacting with the NotificationChannel builders.
 	NotificationChannel *NotificationChannelClient
+	// OauthClient is the client for interacting with the OauthClient builders.
+	OauthClient *OauthClientClient
+	// OauthCode is the client for interacting with the OauthCode builders.
+	OauthCode *OauthCodeClient
+	// OauthGrant is the client for interacting with the OauthGrant builders.
+	OauthGrant *OauthGrantClient
 	// Project is the client for interacting with the Project builders.
 	Project *ProjectClient
 	// ProjectUser is the client for interacting with the ProjectUser builders.
@@ -84,6 +93,9 @@ func (c *Client) init() {
 	c.JobHistory = NewJobHistoryClient(c.config)
 	c.JobVersion = NewJobVersionClient(c.config)
 	c.NotificationChannel = NewNotificationChannelClient(c.config)
+	c.OauthClient = NewOauthClientClient(c.config)
+	c.OauthCode = NewOauthCodeClient(c.config)
+	c.OauthGrant = NewOauthGrantClient(c.config)
 	c.Project = NewProjectClient(c.config)
 	c.ProjectUser = NewProjectUserClient(c.config)
 	c.SMTPConfig = NewSMTPConfigClient(c.config)
@@ -190,6 +202,9 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		JobHistory:          NewJobHistoryClient(cfg),
 		JobVersion:          NewJobVersionClient(cfg),
 		NotificationChannel: NewNotificationChannelClient(cfg),
+		OauthClient:         NewOauthClientClient(cfg),
+		OauthCode:           NewOauthCodeClient(cfg),
+		OauthGrant:          NewOauthGrantClient(cfg),
 		Project:             NewProjectClient(cfg),
 		ProjectUser:         NewProjectUserClient(cfg),
 		SMTPConfig:          NewSMTPConfigClient(cfg),
@@ -223,6 +238,9 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		JobHistory:          NewJobHistoryClient(cfg),
 		JobVersion:          NewJobVersionClient(cfg),
 		NotificationChannel: NewNotificationChannelClient(cfg),
+		OauthClient:         NewOauthClientClient(cfg),
+		OauthCode:           NewOauthCodeClient(cfg),
+		OauthGrant:          NewOauthGrantClient(cfg),
 		Project:             NewProjectClient(cfg),
 		ProjectUser:         NewProjectUserClient(cfg),
 		SMTPConfig:          NewSMTPConfigClient(cfg),
@@ -258,8 +276,8 @@ func (c *Client) Close() error {
 func (c *Client) Use(hooks ...Hook) {
 	for _, n := range []interface{ Use(...Hook) }{
 		c.Audit, c.AuthConfig, c.DataConfig, c.InboundWebhook, c.Job, c.JobConfig,
-		c.JobHistory, c.JobVersion, c.NotificationChannel, c.Project, c.ProjectUser,
-		c.SMTPConfig, c.Secret, c.User,
+		c.JobHistory, c.JobVersion, c.NotificationChannel, c.OauthClient, c.OauthCode,
+		c.OauthGrant, c.Project, c.ProjectUser, c.SMTPConfig, c.Secret, c.User,
 	} {
 		n.Use(hooks...)
 	}
@@ -270,8 +288,8 @@ func (c *Client) Use(hooks ...Hook) {
 func (c *Client) Intercept(interceptors ...Interceptor) {
 	for _, n := range []interface{ Intercept(...Interceptor) }{
 		c.Audit, c.AuthConfig, c.DataConfig, c.InboundWebhook, c.Job, c.JobConfig,
-		c.JobHistory, c.JobVersion, c.NotificationChannel, c.Project, c.ProjectUser,
-		c.SMTPConfig, c.Secret, c.User,
+		c.JobHistory, c.JobVersion, c.NotificationChannel, c.OauthClient, c.OauthCode,
+		c.OauthGrant, c.Project, c.ProjectUser, c.SMTPConfig, c.Secret, c.User,
 	} {
 		n.Intercept(interceptors...)
 	}
@@ -298,6 +316,12 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.JobVersion.mutate(ctx, m)
 	case *NotificationChannelMutation:
 		return c.NotificationChannel.mutate(ctx, m)
+	case *OauthClientMutation:
+		return c.OauthClient.mutate(ctx, m)
+	case *OauthCodeMutation:
+		return c.OauthCode.mutate(ctx, m)
+	case *OauthGrantMutation:
+		return c.OauthGrant.mutate(ctx, m)
 	case *ProjectMutation:
 		return c.Project.mutate(ctx, m)
 	case *ProjectUserMutation:
@@ -1622,6 +1646,437 @@ func (c *NotificationChannelClient) mutate(ctx context.Context, m *NotificationC
 	}
 }
 
+// OauthClientClient is a client for the OauthClient schema.
+type OauthClientClient struct {
+	config
+}
+
+// NewOauthClientClient returns a client for the OauthClient from the given config.
+func NewOauthClientClient(c config) *OauthClientClient {
+	return &OauthClientClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `oauthclient.Hooks(f(g(h())))`.
+func (c *OauthClientClient) Use(hooks ...Hook) {
+	c.hooks.OauthClient = append(c.hooks.OauthClient, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `oauthclient.Intercept(f(g(h())))`.
+func (c *OauthClientClient) Intercept(interceptors ...Interceptor) {
+	c.inters.OauthClient = append(c.inters.OauthClient, interceptors...)
+}
+
+// Create returns a builder for creating a OauthClient entity.
+func (c *OauthClientClient) Create() *OauthClientCreate {
+	mutation := newOauthClientMutation(c.config, OpCreate)
+	return &OauthClientCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of OauthClient entities.
+func (c *OauthClientClient) CreateBulk(builders ...*OauthClientCreate) *OauthClientCreateBulk {
+	return &OauthClientCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *OauthClientClient) MapCreateBulk(slice any, setFunc func(*OauthClientCreate, int)) *OauthClientCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &OauthClientCreateBulk{err: fmt.Errorf("calling to OauthClientClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*OauthClientCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &OauthClientCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for OauthClient.
+func (c *OauthClientClient) Update() *OauthClientUpdate {
+	mutation := newOauthClientMutation(c.config, OpUpdate)
+	return &OauthClientUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *OauthClientClient) UpdateOne(_m *OauthClient) *OauthClientUpdateOne {
+	mutation := newOauthClientMutation(c.config, OpUpdateOne, withOauthClient(_m))
+	return &OauthClientUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *OauthClientClient) UpdateOneID(id int) *OauthClientUpdateOne {
+	mutation := newOauthClientMutation(c.config, OpUpdateOne, withOauthClientID(id))
+	return &OauthClientUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for OauthClient.
+func (c *OauthClientClient) Delete() *OauthClientDelete {
+	mutation := newOauthClientMutation(c.config, OpDelete)
+	return &OauthClientDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *OauthClientClient) DeleteOne(_m *OauthClient) *OauthClientDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *OauthClientClient) DeleteOneID(id int) *OauthClientDeleteOne {
+	builder := c.Delete().Where(oauthclient.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &OauthClientDeleteOne{builder}
+}
+
+// Query returns a query builder for OauthClient.
+func (c *OauthClientClient) Query() *OauthClientQuery {
+	return &OauthClientQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeOauthClient},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a OauthClient entity by its id.
+func (c *OauthClientClient) Get(ctx context.Context, id int) (*OauthClient, error) {
+	return c.Query().Where(oauthclient.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *OauthClientClient) GetX(ctx context.Context, id int) *OauthClient {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *OauthClientClient) Hooks() []Hook {
+	return c.hooks.OauthClient
+}
+
+// Interceptors returns the client interceptors.
+func (c *OauthClientClient) Interceptors() []Interceptor {
+	return c.inters.OauthClient
+}
+
+func (c *OauthClientClient) mutate(ctx context.Context, m *OauthClientMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&OauthClientCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&OauthClientUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&OauthClientUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&OauthClientDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown OauthClient mutation op: %q", m.Op())
+	}
+}
+
+// OauthCodeClient is a client for the OauthCode schema.
+type OauthCodeClient struct {
+	config
+}
+
+// NewOauthCodeClient returns a client for the OauthCode from the given config.
+func NewOauthCodeClient(c config) *OauthCodeClient {
+	return &OauthCodeClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `oauthcode.Hooks(f(g(h())))`.
+func (c *OauthCodeClient) Use(hooks ...Hook) {
+	c.hooks.OauthCode = append(c.hooks.OauthCode, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `oauthcode.Intercept(f(g(h())))`.
+func (c *OauthCodeClient) Intercept(interceptors ...Interceptor) {
+	c.inters.OauthCode = append(c.inters.OauthCode, interceptors...)
+}
+
+// Create returns a builder for creating a OauthCode entity.
+func (c *OauthCodeClient) Create() *OauthCodeCreate {
+	mutation := newOauthCodeMutation(c.config, OpCreate)
+	return &OauthCodeCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of OauthCode entities.
+func (c *OauthCodeClient) CreateBulk(builders ...*OauthCodeCreate) *OauthCodeCreateBulk {
+	return &OauthCodeCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *OauthCodeClient) MapCreateBulk(slice any, setFunc func(*OauthCodeCreate, int)) *OauthCodeCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &OauthCodeCreateBulk{err: fmt.Errorf("calling to OauthCodeClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*OauthCodeCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &OauthCodeCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for OauthCode.
+func (c *OauthCodeClient) Update() *OauthCodeUpdate {
+	mutation := newOauthCodeMutation(c.config, OpUpdate)
+	return &OauthCodeUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *OauthCodeClient) UpdateOne(_m *OauthCode) *OauthCodeUpdateOne {
+	mutation := newOauthCodeMutation(c.config, OpUpdateOne, withOauthCode(_m))
+	return &OauthCodeUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *OauthCodeClient) UpdateOneID(id int) *OauthCodeUpdateOne {
+	mutation := newOauthCodeMutation(c.config, OpUpdateOne, withOauthCodeID(id))
+	return &OauthCodeUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for OauthCode.
+func (c *OauthCodeClient) Delete() *OauthCodeDelete {
+	mutation := newOauthCodeMutation(c.config, OpDelete)
+	return &OauthCodeDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *OauthCodeClient) DeleteOne(_m *OauthCode) *OauthCodeDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *OauthCodeClient) DeleteOneID(id int) *OauthCodeDeleteOne {
+	builder := c.Delete().Where(oauthcode.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &OauthCodeDeleteOne{builder}
+}
+
+// Query returns a query builder for OauthCode.
+func (c *OauthCodeClient) Query() *OauthCodeQuery {
+	return &OauthCodeQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeOauthCode},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a OauthCode entity by its id.
+func (c *OauthCodeClient) Get(ctx context.Context, id int) (*OauthCode, error) {
+	return c.Query().Where(oauthcode.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *OauthCodeClient) GetX(ctx context.Context, id int) *OauthCode {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QueryUser queries the user edge of a OauthCode.
+func (c *OauthCodeClient) QueryUser(_m *OauthCode) *UserQuery {
+	query := (&UserClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(oauthcode.Table, oauthcode.FieldID, id),
+			sqlgraph.To(user.Table, user.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, oauthcode.UserTable, oauthcode.UserColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *OauthCodeClient) Hooks() []Hook {
+	return c.hooks.OauthCode
+}
+
+// Interceptors returns the client interceptors.
+func (c *OauthCodeClient) Interceptors() []Interceptor {
+	return c.inters.OauthCode
+}
+
+func (c *OauthCodeClient) mutate(ctx context.Context, m *OauthCodeMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&OauthCodeCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&OauthCodeUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&OauthCodeUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&OauthCodeDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown OauthCode mutation op: %q", m.Op())
+	}
+}
+
+// OauthGrantClient is a client for the OauthGrant schema.
+type OauthGrantClient struct {
+	config
+}
+
+// NewOauthGrantClient returns a client for the OauthGrant from the given config.
+func NewOauthGrantClient(c config) *OauthGrantClient {
+	return &OauthGrantClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `oauthgrant.Hooks(f(g(h())))`.
+func (c *OauthGrantClient) Use(hooks ...Hook) {
+	c.hooks.OauthGrant = append(c.hooks.OauthGrant, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `oauthgrant.Intercept(f(g(h())))`.
+func (c *OauthGrantClient) Intercept(interceptors ...Interceptor) {
+	c.inters.OauthGrant = append(c.inters.OauthGrant, interceptors...)
+}
+
+// Create returns a builder for creating a OauthGrant entity.
+func (c *OauthGrantClient) Create() *OauthGrantCreate {
+	mutation := newOauthGrantMutation(c.config, OpCreate)
+	return &OauthGrantCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of OauthGrant entities.
+func (c *OauthGrantClient) CreateBulk(builders ...*OauthGrantCreate) *OauthGrantCreateBulk {
+	return &OauthGrantCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *OauthGrantClient) MapCreateBulk(slice any, setFunc func(*OauthGrantCreate, int)) *OauthGrantCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &OauthGrantCreateBulk{err: fmt.Errorf("calling to OauthGrantClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*OauthGrantCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &OauthGrantCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for OauthGrant.
+func (c *OauthGrantClient) Update() *OauthGrantUpdate {
+	mutation := newOauthGrantMutation(c.config, OpUpdate)
+	return &OauthGrantUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *OauthGrantClient) UpdateOne(_m *OauthGrant) *OauthGrantUpdateOne {
+	mutation := newOauthGrantMutation(c.config, OpUpdateOne, withOauthGrant(_m))
+	return &OauthGrantUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *OauthGrantClient) UpdateOneID(id int) *OauthGrantUpdateOne {
+	mutation := newOauthGrantMutation(c.config, OpUpdateOne, withOauthGrantID(id))
+	return &OauthGrantUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for OauthGrant.
+func (c *OauthGrantClient) Delete() *OauthGrantDelete {
+	mutation := newOauthGrantMutation(c.config, OpDelete)
+	return &OauthGrantDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *OauthGrantClient) DeleteOne(_m *OauthGrant) *OauthGrantDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *OauthGrantClient) DeleteOneID(id int) *OauthGrantDeleteOne {
+	builder := c.Delete().Where(oauthgrant.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &OauthGrantDeleteOne{builder}
+}
+
+// Query returns a query builder for OauthGrant.
+func (c *OauthGrantClient) Query() *OauthGrantQuery {
+	return &OauthGrantQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeOauthGrant},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a OauthGrant entity by its id.
+func (c *OauthGrantClient) Get(ctx context.Context, id int) (*OauthGrant, error) {
+	return c.Query().Where(oauthgrant.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *OauthGrantClient) GetX(ctx context.Context, id int) *OauthGrant {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QueryUser queries the user edge of a OauthGrant.
+func (c *OauthGrantClient) QueryUser(_m *OauthGrant) *UserQuery {
+	query := (&UserClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(oauthgrant.Table, oauthgrant.FieldID, id),
+			sqlgraph.To(user.Table, user.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, oauthgrant.UserTable, oauthgrant.UserColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *OauthGrantClient) Hooks() []Hook {
+	return c.hooks.OauthGrant
+}
+
+// Interceptors returns the client interceptors.
+func (c *OauthGrantClient) Interceptors() []Interceptor {
+	return c.inters.OauthGrant
+}
+
+func (c *OauthGrantClient) mutate(ctx context.Context, m *OauthGrantMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&OauthGrantCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&OauthGrantUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&OauthGrantUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&OauthGrantDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown OauthGrant mutation op: %q", m.Op())
+	}
+}
+
 // ProjectClient is a client for the Project schema.
 type ProjectClient struct {
 	config
@@ -2374,6 +2829,38 @@ func (c *UserClient) QueryProjectUsers(_m *User) *ProjectUserQuery {
 	return query
 }
 
+// QueryOauthGrants queries the oauthGrants edge of a User.
+func (c *UserClient) QueryOauthGrants(_m *User) *OauthGrantQuery {
+	query := (&OauthGrantClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(user.Table, user.FieldID, id),
+			sqlgraph.To(oauthgrant.Table, oauthgrant.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, user.OauthGrantsTable, user.OauthGrantsColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryOauthCodes queries the oauthCodes edge of a User.
+func (c *UserClient) QueryOauthCodes(_m *User) *OauthCodeQuery {
+	query := (&OauthCodeClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(user.Table, user.FieldID, id),
+			sqlgraph.To(oauthcode.Table, oauthcode.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, user.OauthCodesTable, user.OauthCodesColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
 // Hooks returns the client hooks.
 func (c *UserClient) Hooks() []Hook {
 	return c.hooks.User
@@ -2403,12 +2890,12 @@ func (c *UserClient) mutate(ctx context.Context, m *UserMutation) (Value, error)
 type (
 	hooks struct {
 		Audit, AuthConfig, DataConfig, InboundWebhook, Job, JobConfig, JobHistory,
-		JobVersion, NotificationChannel, Project, ProjectUser, SMTPConfig, Secret,
-		User []ent.Hook
+		JobVersion, NotificationChannel, OauthClient, OauthCode, OauthGrant, Project,
+		ProjectUser, SMTPConfig, Secret, User []ent.Hook
 	}
 	inters struct {
 		Audit, AuthConfig, DataConfig, InboundWebhook, Job, JobConfig, JobHistory,
-		JobVersion, NotificationChannel, Project, ProjectUser, SMTPConfig, Secret,
-		User []ent.Interceptor
+		JobVersion, NotificationChannel, OauthClient, OauthCode, OauthGrant, Project,
+		ProjectUser, SMTPConfig, Secret, User []ent.Interceptor
 	}
 )

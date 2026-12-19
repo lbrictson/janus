@@ -260,6 +260,103 @@ var (
 		Columns:    NotificationChannelsColumns,
 		PrimaryKey: []*schema.Column{NotificationChannelsColumns[0]},
 	}
+	// OauthClientsColumns holds the columns for the "oauth_clients" table.
+	OauthClientsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt, Increment: true},
+		{Name: "client_id", Type: field.TypeString, Unique: true},
+		{Name: "name", Type: field.TypeString, Default: ""},
+		{Name: "redirect_uris", Type: field.TypeJSON},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "last_used_at", Type: field.TypeTime},
+	}
+	// OauthClientsTable holds the schema information for the "oauth_clients" table.
+	OauthClientsTable = &schema.Table{
+		Name:       "oauth_clients",
+		Columns:    OauthClientsColumns,
+		PrimaryKey: []*schema.Column{OauthClientsColumns[0]},
+	}
+	// OauthCodesColumns holds the columns for the "oauth_codes" table.
+	OauthCodesColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt, Increment: true},
+		{Name: "code_hash", Type: field.TypeString, Unique: true},
+		{Name: "client_id", Type: field.TypeString},
+		{Name: "client_name", Type: field.TypeString, Default: ""},
+		{Name: "redirect_uri", Type: field.TypeString},
+		{Name: "code_challenge", Type: field.TypeString},
+		{Name: "scope", Type: field.TypeString, Default: ""},
+		{Name: "resource", Type: field.TypeString, Default: ""},
+		{Name: "expires_at", Type: field.TypeTime},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "user_oauth_codes", Type: field.TypeInt},
+	}
+	// OauthCodesTable holds the schema information for the "oauth_codes" table.
+	OauthCodesTable = &schema.Table{
+		Name:       "oauth_codes",
+		Columns:    OauthCodesColumns,
+		PrimaryKey: []*schema.Column{OauthCodesColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "oauth_codes_users_oauthCodes",
+				Columns:    []*schema.Column{OauthCodesColumns[10]},
+				RefColumns: []*schema.Column{UsersColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "oauthcode_expires_at",
+				Unique:  false,
+				Columns: []*schema.Column{OauthCodesColumns[8]},
+			},
+		},
+	}
+	// OauthGrantsColumns holds the columns for the "oauth_grants" table.
+	OauthGrantsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt, Increment: true},
+		{Name: "client_id", Type: field.TypeString},
+		{Name: "client_name", Type: field.TypeString, Default: ""},
+		{Name: "scope", Type: field.TypeString, Default: ""},
+		{Name: "resource", Type: field.TypeString, Default: ""},
+		{Name: "access_token_hash", Type: field.TypeString, Unique: true},
+		{Name: "access_expires_at", Type: field.TypeTime},
+		{Name: "refresh_token_hash", Type: field.TypeString, Unique: true},
+		{Name: "previous_refresh_token_hash", Type: field.TypeString, Default: ""},
+		{Name: "refresh_expires_at", Type: field.TypeTime},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "last_used_at", Type: field.TypeTime},
+		{Name: "user_oauth_grants", Type: field.TypeInt},
+	}
+	// OauthGrantsTable holds the schema information for the "oauth_grants" table.
+	OauthGrantsTable = &schema.Table{
+		Name:       "oauth_grants",
+		Columns:    OauthGrantsColumns,
+		PrimaryKey: []*schema.Column{OauthGrantsColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "oauth_grants_users_oauthGrants",
+				Columns:    []*schema.Column{OauthGrantsColumns[12]},
+				RefColumns: []*schema.Column{UsersColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "oauthgrant_previous_refresh_token_hash",
+				Unique:  false,
+				Columns: []*schema.Column{OauthGrantsColumns[8]},
+			},
+			{
+				Name:    "oauthgrant_refresh_expires_at",
+				Unique:  false,
+				Columns: []*schema.Column{OauthGrantsColumns[9]},
+			},
+			{
+				Name:    "oauthgrant_client_id",
+				Unique:  false,
+				Columns: []*schema.Column{OauthGrantsColumns[1]},
+			},
+		},
+	}
 	// ProjectsColumns holds the columns for the "projects" table.
 	ProjectsColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeInt, Increment: true},
@@ -367,6 +464,9 @@ var (
 		JobHistoriesTable,
 		JobVersionsTable,
 		NotificationChannelsTable,
+		OauthClientsTable,
+		OauthCodesTable,
+		OauthGrantsTable,
 		ProjectsTable,
 		ProjectUsersTable,
 		SMTPConfigsTable,
@@ -381,6 +481,8 @@ func init() {
 	JobHistoriesTable.ForeignKeys[0].RefTable = JobsTable
 	JobHistoriesTable.ForeignKeys[1].RefTable = ProjectsTable
 	JobVersionsTable.ForeignKeys[0].RefTable = JobsTable
+	OauthCodesTable.ForeignKeys[0].RefTable = UsersTable
+	OauthGrantsTable.ForeignKeys[0].RefTable = UsersTable
 	ProjectUsersTable.ForeignKeys[0].RefTable = ProjectsTable
 	ProjectUsersTable.ForeignKeys[1].RefTable = UsersTable
 	SecretsTable.ForeignKeys[0].RefTable = ProjectsTable

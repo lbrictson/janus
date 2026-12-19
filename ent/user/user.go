@@ -32,6 +32,10 @@ const (
 	FieldIsSSO = "is_sso"
 	// EdgeProjectUsers holds the string denoting the projectusers edge name in mutations.
 	EdgeProjectUsers = "projectUsers"
+	// EdgeOauthGrants holds the string denoting the oauthgrants edge name in mutations.
+	EdgeOauthGrants = "oauthGrants"
+	// EdgeOauthCodes holds the string denoting the oauthcodes edge name in mutations.
+	EdgeOauthCodes = "oauthCodes"
 	// Table holds the table name of the user in the database.
 	Table = "users"
 	// ProjectUsersTable is the table that holds the projectUsers relation/edge.
@@ -41,6 +45,20 @@ const (
 	ProjectUsersInverseTable = "project_users"
 	// ProjectUsersColumn is the table column denoting the projectUsers relation/edge.
 	ProjectUsersColumn = "user_project_users"
+	// OauthGrantsTable is the table that holds the oauthGrants relation/edge.
+	OauthGrantsTable = "oauth_grants"
+	// OauthGrantsInverseTable is the table name for the OauthGrant entity.
+	// It exists in this package in order to avoid circular dependency with the "oauthgrant" package.
+	OauthGrantsInverseTable = "oauth_grants"
+	// OauthGrantsColumn is the table column denoting the oauthGrants relation/edge.
+	OauthGrantsColumn = "user_oauth_grants"
+	// OauthCodesTable is the table that holds the oauthCodes relation/edge.
+	OauthCodesTable = "oauth_codes"
+	// OauthCodesInverseTable is the table name for the OauthCode entity.
+	// It exists in this package in order to avoid circular dependency with the "oauthcode" package.
+	OauthCodesInverseTable = "oauth_codes"
+	// OauthCodesColumn is the table column denoting the oauthCodes relation/edge.
+	OauthCodesColumn = "user_oauth_codes"
 )
 
 // Columns holds all SQL columns for user fields.
@@ -137,10 +155,52 @@ func ByProjectUsers(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
 		sqlgraph.OrderByNeighborTerms(s, newProjectUsersStep(), append([]sql.OrderTerm{term}, terms...)...)
 	}
 }
+
+// ByOauthGrantsCount orders the results by oauthGrants count.
+func ByOauthGrantsCount(opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborsCount(s, newOauthGrantsStep(), opts...)
+	}
+}
+
+// ByOauthGrants orders the results by oauthGrants terms.
+func ByOauthGrants(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newOauthGrantsStep(), append([]sql.OrderTerm{term}, terms...)...)
+	}
+}
+
+// ByOauthCodesCount orders the results by oauthCodes count.
+func ByOauthCodesCount(opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborsCount(s, newOauthCodesStep(), opts...)
+	}
+}
+
+// ByOauthCodes orders the results by oauthCodes terms.
+func ByOauthCodes(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newOauthCodesStep(), append([]sql.OrderTerm{term}, terms...)...)
+	}
+}
 func newProjectUsersStep() *sqlgraph.Step {
 	return sqlgraph.NewStep(
 		sqlgraph.From(Table, FieldID),
 		sqlgraph.To(ProjectUsersInverseTable, FieldID),
 		sqlgraph.Edge(sqlgraph.O2M, false, ProjectUsersTable, ProjectUsersColumn),
+	)
+}
+func newOauthGrantsStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(OauthGrantsInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.O2M, false, OauthGrantsTable, OauthGrantsColumn),
+	)
+}
+func newOauthCodesStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(OauthCodesInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.O2M, false, OauthCodesTable, OauthCodesColumn),
 	)
 }
