@@ -93,7 +93,6 @@ a { text-underline-offset: 2px; }
 .app-sidebar-top { display: flex; align-items: center; justify-content: space-between; padding: 0 10px 18px; }
 .app-brand { display: flex; align-items: center; gap: 10px; color: var(--jn-text); text-decoration: none; font-weight: 700; font-size: 16px; }
 .app-brand:hover { color: #fff; }
-.brand-mark { color: var(--jn-accent); flex-shrink: 0; }
 .app-nav-toggle { display: none; background: none; border: 1px solid var(--jn-border-strong); color: var(--jn-text); border-radius: var(--jn-radius-sm); width: 40px; height: 40px; align-items: center; justify-content: center; }
 
 .app-nav { display: flex; flex-direction: column; gap: 2px; flex-grow: 1; }
@@ -366,7 +365,6 @@ tr.is-current > * { background: var(--jn-surface-2) !important; }
 .auth-page { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 24px; }
 .auth-card { width: 100%; max-width: 380px; background: var(--jn-surface); border: 1px solid var(--jn-border); border-radius: 16px; padding: 32px; box-shadow: 0 24px 60px rgba(0, 0, 0, 0.35); }
 .auth-card .app-brand { justify-content: center; font-size: 20px; margin-bottom: 4px; }
-.auth-card .brand-mark { width: 32px; height: 32px; }
 
 /* ---------- Form pages ---------- */
 
