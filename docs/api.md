@@ -100,9 +100,25 @@ to finish: poll [Get a run](#get-a-run) until its `status` is no longer `running
 | Status | Meaning                                                                                          |
 |--------|--------------------------------------------------------------------------------------------------|
 | 202    | The run has started                                                                              |
-| 400    | An argument value was refused, the body is not valid JSON, or the job needs a file upload        |
+| 400    | An argument value was refused, the body is not valid, or the file is missing or not expected     |
 
-Jobs that require a file upload cannot be run through the API.
+#### Jobs that need a file
+
+A job whose `requires_file_upload` is `true` is run with a `multipart/form-data` body instead of JSON.  Send the file in a
+part named `file`, and the argument values, if any, as the same JSON object in a part named `arguments`:
+
+```bash
+curl -X POST https://your-janus-instance/api/v1/job/14/run \
+  -H "X-API-Key: $JANUS_API_KEY" \
+  -F "file=@orders.csv" \
+  --form-string 'arguments={"TABLE": "orders"}'
+```
+
+- The file is saved for the run the same way as one uploaded in the run form, see
+  [Require File Upload](understanding-jobs/advanced-settings.md#require-file-upload).
+- Leaving out `file` for a job that needs one, or sending one to a job that does not, is a `400`.
+- Any part other than `file` and `arguments` is refused, so a misspelled name is noticed.
+- `--form-string` keeps curl from reading a value that starts with `@` or `<` as a file name.
 
 A run that starts but cannot go ahead, because the job is already running and does not allow concurrent runs or because
 the server is at its limit of concurrent jobs, is still answered with `202`.  It then ends straight away with the status

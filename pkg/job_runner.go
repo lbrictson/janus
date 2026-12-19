@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"sync"
 	"syscall"
@@ -461,9 +462,15 @@ func maskHiddenValues(line string, hiddenValues []string) string {
 	return line
 }
 
+// executeScript runs a job's script in a folder of its own, which is the script's working
+// directory and holds the uploaded file, if any, as "file". The folder is removed when the
+// script ends.
 func executeScript(ctx context.Context, script string, runID int, environmentVariables []string, hiddenValues []string, fileBytes []byte) (int, error) {
 	// Create directory to execute script in, the script has the project's secrets written into it
-	dir := fmt.Sprintf("tmp/janus/%d", runID)
+	dir, err := filepath.Abs(fmt.Sprintf("tmp/janus/%d", runID))
+	if err != nil {
+		return 1, fmt.Errorf("failed to find the run directory: %w", err)
+	}
 	if err := os.MkdirAll(dir, 0700); err != nil {
 		return 1, fmt.Errorf("failed to create directory: %w", err)
 	}
@@ -482,9 +489,13 @@ func executeScript(ctx context.Context, script string, runID int, environmentVar
 	}
 	// Create command with interpreter
 	cmd := exec.CommandContext(ctx, scriptPath)
+	// The script starts in its own folder, so it finds the uploaded file as ./file
+	cmd.Dir = dir
 	// Set env variables
 	cmd.Env = os.Environ()
 	cmd.Env = append(cmd.Env, environmentVariables...)
+	// The server's own PWD would point the script at the wrong folder
+	cmd.Env = append(cmd.Env, "PWD="+dir)
 	// Run the script in its own process group so a timeout stops everything it started, not just the shell
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	cmd.Cancel = func() error {

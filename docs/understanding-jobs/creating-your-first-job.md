@@ -36,4 +36,8 @@ The script above demonstrates using both the environment variable and the interp
 
 When checking the "Sensitive" box, the argument will be hidden from the logs and the UI.
 
+Each run's script starts in a new, empty folder of its own, which is removed when the run ends.  Anything the script
+writes with a relative path goes there, and a file uploaded for the run is in it as `file`.  To read or keep files
+elsewhere, use absolute paths.
+
 Save your job and run it to see the output.

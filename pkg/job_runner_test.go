@@ -3,6 +3,8 @@ package pkg
 import (
 	"context"
 	"errors"
+	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"sync"
@@ -66,6 +68,37 @@ func runScriptForTest(t *testing.T, runID int, timeout time.Duration, script str
 	})
 	output, _ := getJobOutput(runID)
 	return output, err
+}
+
+// A script used to start in the server's working directory, so "cat file" did not find
+// the uploaded file. It starts in its own run folder, which holds the file and is removed
+// when the run ends.
+func TestExecuteScriptRunsInItsOwnFolder(t *testing.T) {
+	serverDir := t.TempDir()
+	t.Chdir(serverDir)
+	const runID = 910010
+	startJobOutput(runID)
+	t.Cleanup(func() { removeJobOutput(runID) })
+	script := "#!/bin/bash\npwd -P\necho \"$PWD\"\ncat file\n"
+	if _, err := executeScript(context.Background(), script, runID, nil, nil, []byte("uploaded")); err != nil {
+		t.Fatal(err)
+	}
+	output, _ := getJobOutput(runID)
+	physicalServerDir, err := filepath.EvalSymlinks(serverDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	runDir, err := filepath.Abs(filepath.Join("tmp", "janus", strconv.Itoa(runID)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := filepath.Join(physicalServerDir, "tmp", "janus", strconv.Itoa(runID)) + "\n" + runDir + "\nuploaded"
+	if output != want {
+		t.Errorf("output = %q, want %q", output, want)
+	}
+	if _, err := os.Stat(filepath.Join(serverDir, "tmp", "janus", strconv.Itoa(runID))); !os.IsNotExist(err) {
+		t.Errorf("run folder still exists after the run, stat err = %v", err)
+	}
 }
 
 // A script that is still printing when it times out used to leave the run stuck forever
