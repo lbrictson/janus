@@ -1,101 +1,198 @@
-{{define "run-job"}}
+{{/*
+    The job page. Run form on the left, the output of one run on the right
+    (streamed live with HTMX while the run is going), recent runs underneath.
+    Rendered for both /projects/:p/jobs/:j/run and /projects/:p/jobs/:j/run/:history_id.
+*/}}
+{{define "job-workbench"}}
     <!DOCTYPE html>
     <html lang="en" data-bs-theme="dark">
     <head>
         <meta charset="UTF-8">
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
-        <title>{{ .BrandName }} - Run Job</title>
-        <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
-        <link href="/static/css/dark-theme.css" rel="stylesheet">
-        {{ template "favicon" . }}
+        <title>{{ .BrandName }} - {{ .Job.Name }}</title>
+        {{ template "head-assets" . }}
+        <script src="https://unpkg.com/htmx.org@2.0.4" integrity="sha384-HGfztofotfshcF7+8n44JQL2oJmowVChPTg48S+jvZoztPfvwD79OC/LTtG6dMp+" crossorigin="anonymous"></script>
     </head>
     <body>
-    {{ template "navbar" . }}
+    {{ template "shell-start" . }}
 
-    <div class="container-fluid py-4">
-        <div class="row justify-content-center">
-            <div class="col-12 col-md-8 col-lg-6">
-                <div class="card">
-                    <div class="card-body p-4">
-                        <div class="d-flex justify-content-between align-items-center mb-4">
-                            <div class="d-flex gap-3 align-items-center">
-                        <h5 class="card-title mb-0">Run Job - {{.Job.Name}}</h5>
-                                <a href="/projects/{{ .Project.ID}}" class="btn-primary btn-sm btn">Back to Project</a>
-                            </div>
-                        </div>
-                        {{if .Error}}
-                            <div class="alert alert-danger" role="alert">
-                                {{.Error}}
-                            </div>
-                        {{end}}
-
-                        <form method="POST" action="/projects/{{.Project.ID}}/jobs/{{.Job.ID}}/run"
-                              {{if .Job.RequiresFileUpload}}enctype="multipart/form-data"{{end}}>
-
-                            {{range .Job.Arguments}}
-                                <div class="mb-3">
-                                    <label class="form-label">{{.Name}}</label>
-                                    {{if .AllowedValues}}
-                                        <select class="form-select" name="arg_{{.Name}}" required>
-                                            {{range .AllowedValues}}
-                                                <option value="{{.}}" {{if eq . $.DefaultValue}}selected{{end}}>{{.}}</option>
-                                            {{end}}
-                                        </select>
-                                    {{else}}
-                                        {{if .Sensitive}}
-                                            <input type="password"
-                                                   class="form-control"
-                                                   name="arg_{{.Name}}"
-                                                   value="{{.DefaultValue}}"
-                                                   required>
-                                        {{else if eq .Type "number"}}
-                                            <input type="number"
-                                                   step="any"
-                                                   class="form-control"
-                                                   name="arg_{{.Name}}"
-                                                   value="{{.DefaultValue}}"
-                                                   required>
-                                        {{else if eq .Type "date"}}
-                                            <input type="date"
-                                                   class="form-control"
-                                                   name="arg_{{.Name}}"
-                                                   value="{{.DefaultValue}}"
-                                                   required>
-                                        {{else if eq .Type "datetime"}}
-                                            <input type="datetime-local"
-                                                   class="form-control"
-                                                   name="arg_{{.Name}}"
-                                                   value="{{.DefaultValue}}"
-                                                   required>
-                                        {{else}}
-                                            <input type="text"
-                                                   class="form-control"
-                                                   name="arg_{{.Name}}"
-                                                   value="{{.DefaultValue}}"
-                                                   required>
-                                        {{end}}
-                                    {{end}}
-                                </div>
-                            {{end}}
-
-                            {{if .Job.RequiresFileUpload}}
-                                <div class="mb-3">
-                                    <label for="file" class="form-label">File Upload</label>
-                                    <input type="file" class="form-control" id="file" name="file" required>
-                                </div>
-                            {{end}}
-
-                            <div class="d-grid">
-                                <button type="submit" class="btn btn-primary">Run Job</button>
-                            </div>
-                        </form>
-                    </div>
-                </div>
+    <div class="page">
+        <div class="crumbs">
+            <a href="/">Projects</a><span class="sep" aria-hidden="true">/</span><a href="/projects/{{ .Project.ID }}">{{ .Project.Name }}</a><span class="sep" aria-hidden="true">/</span>{{ .Job.Name }}
+        </div>
+        <div class="page-header">
+            <div class="page-header-text">
+                <h1>{{ .Job.Name }}</h1>
+                {{ if .Job.Description }}<p>{{ .Job.Description }}</p>{{ end }}
             </div>
+            <div class="page-actions">
+                <a href="/projects/{{ .Project.ID }}/jobs/{{ .Job.ID }}/history" class="btn btn-outline-light">All runs</a>
+                {{ if .CanRun }}
+                <a href="/projects/{{ .Project.ID }}/jobs/{{ .Job.ID }}/versions" class="btn btn-outline-light">Versions</a>
+                <a href="/projects/{{ .Project.ID }}/jobs/{{ .Job.ID }}/edit" class="btn btn-outline-light">Edit job</a>
+                {{ end }}
+            </div>
+        </div>
+
+        <div class="workbench">
+            <section class="panel run-form" aria-labelledby="runFormTitle">
+                <div class="panel-head"><h2 class="section-title" id="runFormTitle">Run this job</h2></div>
+                {{ if .CanRun }}
+                <form class="panel-body" method="POST" action="/projects/{{ .Project.ID }}/jobs/{{ .Job.ID }}/run"
+                      {{ if .Job.RequiresFileUpload }}enctype="multipart/form-data"{{ end }} onsubmit="startRun(this)">
+                    {{ range .Job.Arguments }}
+                        {{ $def := .DefaultValue }}
+                        <div>
+                            <label class="form-label" for="arg_{{ .Name }}">{{ .Name }}</label>
+                            {{ if .AllowedValues }}
+                                <select class="form-select" id="arg_{{ .Name }}" name="arg_{{ .Name }}" required>
+                                    {{ range .AllowedValues }}
+                                        <option value="{{ . }}" {{ if eq . $def }}selected{{ end }}>{{ . }}</option>
+                                    {{ end }}
+                                </select>
+                            {{ else if .Sensitive }}
+                                <input type="password" class="form-control" id="arg_{{ .Name }}" name="arg_{{ .Name }}" value="{{ .DefaultValue }}" required autocomplete="off">
+                            {{ else if eq .Type "number" }}
+                                <input type="number" step="any" class="form-control" id="arg_{{ .Name }}" name="arg_{{ .Name }}" value="{{ .DefaultValue }}" required>
+                            {{ else if eq .Type "date" }}
+                                <input type="date" class="form-control" id="arg_{{ .Name }}" name="arg_{{ .Name }}" value="{{ .DefaultValue }}" required>
+                            {{ else if eq .Type "datetime" }}
+                                <input type="datetime-local" class="form-control" id="arg_{{ .Name }}" name="arg_{{ .Name }}" value="{{ .DefaultValue }}" required>
+                            {{ else }}
+                                <input type="text" class="form-control" id="arg_{{ .Name }}" name="arg_{{ .Name }}" value="{{ .DefaultValue }}" required>
+                            {{ end }}
+                        </div>
+                    {{ end }}
+                    {{ if .Job.RequiresFileUpload }}
+                        <div>
+                            <label for="file" class="form-label">File</label>
+                            <input type="file" class="form-control" id="file" name="file" required>
+                        </div>
+                    {{ end }}
+                    {{ if and (not .Job.Arguments) (not .Job.RequiresFileUpload) }}
+                        <p class="text-muted mb-0">This job doesn't need any input.</p>
+                    {{ end }}
+                    <button type="submit" class="btn btn-primary btn-run btn-icon justify-content-center">
+                        <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15l13-7.5z"></path></svg>
+                        <span>Run job</span>
+                    </button>
+                    <dl class="kv mt-1">
+                        <dt>Schedule</dt>
+                        <dd>{{ if and .Job.ScheduleEnabled .Job.CronSchedule }}{{ describeCron .Job.CronSchedule }}{{ else }}Manual only{{ end }}</dd>
+                        <dt>Timeout</dt>
+                        <dd>{{ .Job.TimeoutSeconds }}s</dd>
+                        {{ if .Job.AverageDurationMs }}<dt>Usually takes</dt><dd>{{ duration .Job.AverageDurationMs }}</dd>{{ end }}
+                    </dl>
+                </form>
+                {{ else }}
+                <div class="panel-body">
+                    <p class="text-muted mb-0">You can view this job's runs, but you don't have permission to start it.</p>
+                </div>
+                {{ end }}
+            </section>
+
+            <section class="terminal" aria-label="Run output">
+                {{ if .History }}
+                    <div class="terminal-head">
+                        {{ template "status-dot" .History.Status }}
+                        <strong>Run #{{ .History.ID }}</strong>
+                        <span class="meta">started {{ ago .History.CreatedAt }}{{ if ne .History.Status "running" }} · took {{ duration .History.DurationMs }}{{ if ne .History.ExitCode 0 }} · exit code {{ .History.ExitCode }}{{ end }}{{ end }}</span>
+                        <span class="flex-grow-1"></span>
+                        {{ if .RealTimeOutput }}<span class="meta">Live</span>{{ end }}
+                        <button type="button" class="btn btn-outline-light btn-sm" onclick="copyOutput(this)">Copy output</button>
+                    </div>
+                    <div class="run-meta">
+                        <span>Triggered by <strong>{{ if .History.TriggeredByEmail }}{{ .History.TriggeredByEmail }}{{ else }}{{ .History.Trigger }}{{ end }}</strong> via {{ .History.Trigger }}</span>
+                        {{ range .History.Parameters }}
+                            <span>{{ .Name }} = <strong class="font-monospace">{{ if .Sensitive }}••••••{{ else }}{{ .Value }}{{ end }}</strong></span>
+                        {{ end }}
+                    </div>
+                    <div class="terminal-body" id="terminalBody">
+                        {{ if .RealTimeOutput }}
+                            {{ template "output-slot" . }}
+                        {{ else if .Output }}
+                            <pre id="jobOutput"><code>{{ .Output }}</code></pre>
+                        {{ else }}
+                            <div class="terminal-empty" id="jobOutput">This run produced no output.</div>
+                        {{ end }}
+                    </div>
+                {{ else }}
+                    <div class="terminal-head"><span class="status status-none"><span class="status-dot"></span>No runs yet</span></div>
+                    <div class="terminal-empty">Fill in the form and press <strong>Run job</strong>. Output will stream here as it runs.</div>
+                {{ end }}
+            </section>
+        </div>
+
+        <div class="panel panel-table">
+            <div class="panel-head">
+                <h2 class="section-title">Recent runs</h2>
+                <span class="flex-grow-1"></span>
+                <a href="/projects/{{ .Project.ID }}/jobs/{{ .Job.ID }}/history" class="small">View all</a>
+            </div>
+            <table class="table table-hover">
+                <thead>
+                <tr>
+                    <th scope="col">Run</th>
+                    <th scope="col">Status</th>
+                    <th scope="col">Started</th>
+                    <th scope="col">Duration</th>
+                    <th scope="col">Triggered by</th>
+                </tr>
+                </thead>
+                <tbody>
+                {{ $current := 0 }}{{ if .History }}{{ $current = .History.ID }}{{ end }}
+                {{ range .RecentRuns }}
+                    <tr {{ if eq .ID $current }}class="is-current" aria-current="true"{{ end }}>
+                        <td><a href="/projects/{{ $.Project.ID }}/jobs/{{ $.Job.ID }}/run/{{ .ID }}" class="font-monospace">#{{ .ID }}</a></td>
+                        <td>{{ template "status-dot" .Status }}</td>
+                        <td>{{ clock .CreatedAt }}</td>
+                        <td>{{ if ne .Status "running" }}{{ duration .DurationMs }}{{ else }}<span class="text-muted">—</span>{{ end }}</td>
+                        <td>{{ if .TriggeredByEmail }}{{ .TriggeredByEmail }} · {{ end }}<span class="text-muted">{{ .Trigger }}</span></td>
+                    </tr>
+                {{ else }}
+                    <tr><td colspan="5" class="empty-state">No runs yet.</td></tr>
+                {{ end }}
+                </tbody>
+            </table>
         </div>
     </div>
 
+    {{ template "shell-end" . }}
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        function copyOutput(button) {
+            const el = document.getElementById('jobOutput');
+            if (!el) return;
+            navigator.clipboard.writeText(el.innerText).then(function () {
+                const label = button.textContent;
+                button.textContent = 'Copied';
+                setTimeout(function () { button.textContent = label; }, 1500);
+            });
+        }
+        function startRun(form) {
+            const button = form.querySelector('button[type=submit]');
+            button.disabled = true;
+            button.querySelector('span').textContent = 'Starting…';
+        }
+        // Re-enable the Run button if the browser restores this page from its back/forward cache.
+        window.addEventListener('pageshow', function () {
+            const button = document.querySelector('.run-form button[type=submit]');
+            if (button) { button.disabled = false; button.querySelector('span').textContent = 'Run job'; }
+        });
+        // Keep the live output pinned to the bottom unless the reader has scrolled up.
+        (function () {
+            const body = document.getElementById('terminalBody');
+            if (!body) return;
+            let stick = true;
+            body.scrollTop = body.scrollHeight;
+            body.addEventListener('scroll', function () {
+                stick = body.scrollHeight - body.scrollTop - body.clientHeight < 40;
+            });
+            document.body.addEventListener('htmx:afterSwap', function () {
+                if (stick) body.scrollTop = body.scrollHeight;
+            });
+        })();
+    </script>
     </body>
     </html>
 {{end}}

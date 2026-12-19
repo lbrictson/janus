@@ -5,143 +5,144 @@
         <meta charset="UTF-8">
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
         <title>{{ .BrandName }} - Create Job</title>
-        <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
-        <link href="/static/css/dark-theme.css" rel="stylesheet">
+        {{ template "head-assets" . }}
         <link href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" rel="stylesheet" />
         <link href="https://cdn.jsdelivr.net/npm/select2-bootstrap-5-theme@1.3.0/dist/select2-bootstrap-5-theme.min.css" rel="stylesheet" />
         <link href="/static/css/select2.css" rel="stylesheet">
-        {{ template "favicon" . }}
     </head>
     <body>
     <!-- Navigation Header -->
-    {{ template "navbar" . }}
+    {{ template "shell-start" . }}
 
-    <!-- Main Content -->
-    <div class="container-fluid py-4">
-        <div class="row justify-content-center">
-            <div class="col-12 col-lg-10">
-                <div class="card">
-                    <div class="card-body p-4">
-                        <div class="d-flex justify-content-between align-items-center mb-4">
-                            <div class="d-flex gap-3 align-items-center">
-                        <h5 class="card-title mb-0">Create New Job - {{.Project.Name}}</h5>
-                        <a href="/projects/{{ .Project.ID}}" class="btn-primary btn-sm btn">Back to Project</a>
-                        {{if .Error}}
-                            <div class="alert alert-danger" role="alert">
-                                {{.Error}}
-                            </div>
-                        {{end}}
-                            </div>
-                        </div>
-
-                        <form method="POST" action="/projects/{{.Project.ID}}/jobs/new">
-                            <!-- Basic Information -->
-                            <div class="mb-4">
-                                <h6 class="mb-3">Basic Information</h6>
-                                <div class="mb-3">
-                                    <label for="name" class="form-label">Name</label>
-                                    <input type="text" class="form-control" id="name" name="name" required>
-                                </div>
-                                <div class="mb-3">
-                                    <label for="description" class="form-label">Description</label>
-                                    <textarea class="form-control" id="description" name="description" rows="3"></textarea>
-                                </div>
-                                <div class="mb-3">
-                                    <label for="timeout" class="form-label">Timeout (seconds)</label>
-                                    <input type="number" class="form-control" id="timeout" name="timeout_seconds"
-                                           value="{{ .DefaultTimeout }}">
-                                </div>
-                            </div>
-
-                            <!-- Schedule Settings -->
-                            <div class="mb-4">
-                                <h6 class="mb-3">Schedule Settings</h6>
-                                <div class="mb-3">
-                                    <label for="cronSchedule" class="form-label">Cron Schedule</label>
-                                    <input type="text" class="form-control" id="cronSchedule" name="cron_schedule"
-                                           placeholder="e.g., 0 0 * * *">
-                                </div>
-                                <div class="mb-3">
-                                    <div class="form-check form-switch">
-                                        <input class="form-check-input" type="checkbox" id="scheduleEnabled"
-                                               name="schedule_enabled">
-                                        <label class="form-check-label" for="scheduleEnabled">Enable Schedule</label>
-                                    </div>
-                                </div>
-                                <div class="mb-3">
-                                    <div class="form-check form-switch">
-                                        <input class="form-check-input" type="checkbox" id="allowConcurrent"
-                                               name="allow_concurrent_runs">
-                                        <label class="form-check-label" for="allowConcurrent">Allow Concurrent Runs</label>
-                                    </div>
-                                </div>
-                            </div>
-
-                            <!-- Arguments -->
-                            <div class="mb-4">
-                                <div class="d-flex justify-content-between align-items-center mb-3">
-                                    <h6 class="mb-0">Arguments</h6>
-                                    <button type="button" class="btn btn-outline-light btn-sm" onclick="addArgument()">
-                                        Add Argument
-                                    </button>
-                                </div>
-                                <div id="arguments-container">
-                                    <!-- Arguments will be added here dynamically -->
-                                </div>
-                                <div class="mb-3">
-                                    <label for="description" class="form-label">Script</label>
-                                    <textarea class="form-control" id="script" name="script" rows="10"></textarea>
-                                </div>
-                            </div>
-
-                            <!-- File Upload Setting -->
-                            <div class="mb-4">
-                                <div class="form-check form-switch">
-                                    <input class="form-check-input" type="checkbox" id="requiresFile"
-                                           name="requires_file_upload">
-                                    <label class="form-check-label" for="requiresFile">Require File Upload</label>
-                                </div>
-                            </div>
-
-                            <!-- Notifications -->
-                            <div class="mb-4">
-                                <h6 class="mb-3">Notifications</h6>
-                                <div class="mb-3">
-                                    <label class="form-label">Notify on Start</label>
-                                    <select class="form-select select2" name="notify_on_start_channel_ids[]" multiple>
-                                        {{range .NotificationChannels}}
-                                            <option value="{{.ID}}">{{.Name}}</option>
-                                        {{end}}
-                                    </select>
-                                </div>
-                                <div class="mb-3">
-                                    <label class="form-label">Notify on Success</label>
-                                    <select class="form-select select2" name="notify_on_success_channel_ids[]" multiple>
-                                        {{range .NotificationChannels}}
-                                            <option value="{{.ID}}">{{.Name}}</option>
-                                        {{end}}
-                                    </select>
-                                </div>
-                                <div class="mb-3">
-                                    <label class="form-label">Notify on Failure</label>
-                                    <select class="form-select select2" name="notify_on_failure_channel_ids[]" multiple>
-                                        {{range .NotificationChannels}}
-                                            <option value="{{.ID}}">{{.Name}}</option>
-                                        {{end}}
-                                    </select>
-                                </div>
-                            </div>
-
-                            <div class="d-grid">
-                                <button type="submit" class="btn btn-primary">Create Job</button>
-                            </div>
-                        </form>
-                    </div>
-                </div>
+    <div class="page page-medium">
+        <div class="crumbs"><a href="/">Projects</a><span class="sep" aria-hidden="true">/</span><a href="/projects/{{ .Project.ID }}">{{ .Project.Name }}</a><span class="sep" aria-hidden="true">/</span>New job</div>
+        <div class="page-header">
+            <div class="page-header-text">
+                <h1>New job</h1>
             </div>
         </div>
+
+        {{if .Error}}
+            <div class="alert alert-danger" role="alert">{{.Error}}</div>
+        {{end}}
+
+        <form method="POST" action="/projects/{{.Project.ID}}/jobs/new">
+            <section class="panel editor-section">
+                <div class="panel-head">
+                    <div class="panel-head-text">
+                        <h2 class="section-title">Basics</h2>
+                        <p class="section-sub">What the job is called and how long it may run.</p>
+                    </div>
+                </div>
+                <div class="panel-body">
+                    <div>
+                        <label for="name" class="form-label">Name</label>
+                        <input type="text" class="form-control" id="name" name="name" required>
+                    </div>
+                    <div>
+                        <label for="description" class="form-label">Description</label>
+                        <textarea class="form-control" id="description" name="description" rows="2"></textarea>
+                        <div class="form-text">Shown to the people who run this job. Say what it does in plain words.</div>
+                    </div>
+                    <div style="max-width: 240px">
+                        <label for="timeout" class="form-label">Timeout (seconds)</label>
+                        <input type="number" class="form-control" id="timeout" name="timeout_seconds" value="{{ .DefaultTimeout }}">
+                    </div>
+                </div>
+            </section>
+            <section class="panel editor-section">
+                <div class="panel-head">
+                    <div class="panel-head-text">
+                        <h2 class="section-title">Inputs</h2>
+                        <p class="section-sub">What people are asked for when they run this job.</p>
+                    </div>
+                    <button type="button" class="btn btn-outline-light btn-sm" onclick="addArgument()">+ Add input</button>
+                </div>
+                <div class="panel-body">
+                    <div id="arguments-container"></div>
+                    <div class="form-check form-switch">
+                        <input class="form-check-input" type="checkbox" id="requiresFile" name="requires_file_upload">
+                        <label class="form-check-label" for="requiresFile">Ask for a file upload</label>
+                    </div>
+                </div>
+            </section>
+            <section class="panel editor-section">
+                <div class="panel-head">
+                    <div class="panel-head-text">
+                        <h2 class="section-title">Script</h2>
+                        <p class="section-sub">The bash script that runs. Start it with a shebang line such as #!/bin/bash.</p>
+                    </div>
+                </div>
+                <div class="panel-body">
+                    <textarea class="form-control font-monospace" id="script" name="script" rows="14" spellcheck="false" aria-label="Script"></textarea>
+                    <div class="form-text">Inputs are available to the script as environment variables; project secrets too.</div>
+                </div>
+            </section>
+            <section class="panel editor-section">
+                <div class="panel-head">
+                    <div class="panel-head-text">
+                        <h2 class="section-title">Schedule</h2>
+                        <p class="section-sub">Optionally run this job automatically.</p>
+                    </div>
+                </div>
+                <div class="panel-body">
+                    <div>
+                        <label for="cronSchedule" class="form-label">Cron schedule</label>
+                        <input type="text" class="form-control font-monospace" id="cronSchedule" name="cron_schedule" placeholder="e.g. 0 3 * * *">
+                        <div class="form-text">Standard 5-field cron: minute, hour, day of month, month, day of week.</div>
+                    </div>
+                    <div class="form-check form-switch">
+                        <input class="form-check-input" type="checkbox" id="scheduleEnabled" name="schedule_enabled">
+                        <label class="form-check-label" for="scheduleEnabled">Run on this schedule</label>
+                    </div>
+                    <div class="form-check form-switch">
+                        <input class="form-check-input" type="checkbox" id="allowConcurrent" name="allow_concurrent_runs">
+                        <label class="form-check-label" for="allowConcurrent">Allow runs to overlap</label>
+                    </div>
+                </div>
+            </section>
+            <section class="panel editor-section">
+                <div class="panel-head">
+                    <div class="panel-head-text">
+                        <h2 class="section-title">Notifications</h2>
+                        <p class="section-sub">Who hears about runs of this job.</p>
+                    </div>
+                </div>
+                <div class="panel-body">
+                    <div>
+                        <label class="form-label" for="notify_start">Notify when it starts</label>
+                        <select class="form-select select2" id="notify_start" name="notify_on_start_channel_ids[]" multiple>
+                            {{range .NotificationChannels}}
+                                <option value="{{.ID}}">{{.Name}}</option>
+                            {{end}}
+                        </select>
+                    </div>
+                    <div>
+                        <label class="form-label" for="notify_success">Notify when it succeeds</label>
+                        <select class="form-select select2" id="notify_success" name="notify_on_success_channel_ids[]" multiple>
+                            {{range .NotificationChannels}}
+                                <option value="{{.ID}}">{{.Name}}</option>
+                            {{end}}
+                        </select>
+                    </div>
+                    <div>
+                        <label class="form-label" for="notify_failure">Notify when it fails</label>
+                        <select class="form-select select2" id="notify_failure" name="notify_on_failure_channel_ids[]" multiple>
+                            {{range .NotificationChannels}}
+                                <option value="{{.ID}}">{{.Name}}</option>
+                            {{end}}
+                        </select>
+                    </div>
+                </div>
+            </section>
+            <div class="editor-actions">
+                <a href="/projects/{{ .Project.ID }}" class="btn btn-outline-light">Cancel</a>
+                <button type="submit" class="btn btn-primary">Create job</button>
+            </div>
+        </form>
     </div>
 
+{{ template "shell-end" . }}
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/jquery@3.7.1/dist/jquery.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
@@ -234,162 +235,156 @@
         <meta charset="UTF-8">
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
         <title>{{ .BrandName }} - Edit Job</title>
-        <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+        {{ template "head-assets" . }}
         <link href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" rel="stylesheet" />
         <link href="https://cdn.jsdelivr.net/npm/select2-bootstrap-5-theme@1.3.0/dist/select2-bootstrap-5-theme.min.css" rel="stylesheet" />
-        <link href="/static/css/dark-theme.css" rel="stylesheet">
         <link href="/static/css/select2.css" rel="stylesheet">
-        {{ template "favicon" . }}
     </head>
     <body>
     <!-- Navigation Header -->
-    {{ template "navbar" . }}
+    {{ template "shell-start" . }}
 
-    <!-- Main Content -->
-    <div class="container-fluid py-4">
-        <div class="row justify-content-center">
-            <div class="col-12 col-lg-10">
-                <div class="card">
-                    <div class="card-body">
-                        <div class="d-flex justify-content-between align-items-center mb-4">
-                            <div class="d-flex gap-3 align-items-center">
-                        <h5 class="card-title mb-0">Edit Job - {{.Job.Name}}</h5>
-                        <a href="/projects/{{ .Project.ID}}" class="btn-primary btn-sm btn">Back to Project</a>
-                                <a href="/projects/{{ .Project.ID}}/jobs/{{.Job.ID}}/versions" class="btn-outline-light btn-sm btn">Version History</a>
-                        {{if .Error}}
-                            <div class="alert alert-danger" role="alert">
-                                {{.Error}}
-                            </div>
-                        {{end}}
-                            </div>
-                        </div>
-
-                        <form method="POST" action="/projects/{{.Project.ID}}/jobs/{{.Job.ID}}/edit">
-                            <!-- Basic Information -->
-                            <div class="mb-4">
-                                <h6 class="mb-3">Basic Information</h6>
-                                <div class="mb-3">
-                                    <label for="name" class="form-label">Name</label>
-                                    <input type="text" class="form-control" id="name" name="name"
-                                           required value="{{.Job.Name}}">
-                                </div>
-                                <div class="mb-3">
-                                    <label for="description" class="form-label">Description</label>
-                                    <textarea class="form-control" id="description" name="description"
-                                              rows="3">{{.Job.Description}}</textarea>
-                                </div>
-                                <div class="mb-3">
-                                    <label for="timeout" class="form-label">Timeout (seconds)</label>
-                                    <input type="number" class="form-control" id="timeout"
-                                           name="timeout_seconds" value="{{.Job.TimeoutSeconds}}">
-                                </div>
-                            </div>
-
-                            <!-- Schedule Settings -->
-                            <div class="mb-4">
-                                <h6 class="mb-3">Schedule Settings</h6>
-                                <div class="mb-3">
-                                    <label for="cronSchedule" class="form-label">Cron Schedule</label>
-                                    <input type="text" class="form-control" id="cronSchedule"
-                                           name="cron_schedule" value="{{.Job.CronSchedule}}"
-                                           placeholder="e.g., 0 0 * * *">
-                                </div>
-                                <div class="mb-3">
-                                    <div class="form-check form-switch">
-                                        <input class="form-check-input" type="checkbox"
-                                               id="scheduleEnabled" name="schedule_enabled"
-                                               {{if .Job.ScheduleEnabled}}checked{{end}}>
-                                        <label class="form-check-label" for="scheduleEnabled">Enable Schedule</label>
-                                    </div>
-                                </div>
-                                <div class="mb-3">
-                                    <div class="form-check form-switch">
-                                        <input class="form-check-input" type="checkbox"
-                                               id="allowConcurrent" name="allow_concurrent_runs"
-                                               {{if .Job.AllowConcurrentRuns}}checked{{end}}>
-                                        <label class="form-check-label" for="allowConcurrent">Allow Concurrent Runs</label>
-                                    </div>
-                                </div>
-                            </div>
-
-                            <!-- Arguments -->
-                            <div class="mb-4">
-                                <div class="d-flex justify-content-between align-items-center mb-3">
-                                    <h6 class="mb-0">Arguments</h6>
-                                    <button type="button" class="btn btn-outline-light btn-sm" onclick="addArgument()">
-                                        Add Argument
-                                    </button>
-                                </div>
-                                <div id="arguments-container">
-                                    <!-- Existing arguments will be populated via JavaScript -->
-                                </div>
-                                <div class="mb-3">
-                                    <label for="description" class="form-label">Script</label>
-                                    <textarea class="form-control" id="script" name="script" rows="{{ .ScriptLines }}">{{ .Job.Script }}</textarea>
-                                </div>
-                            </div>
-
-                            <!-- File Upload Setting -->
-                            <div class="mb-4">
-                                <div class="form-check form-switch">
-                                    <input class="form-check-input" type="checkbox"
-                                           id="requiresFile" name="requires_file_upload"
-                                           {{if .Job.RequiresFileUpload}}checked{{end}}>
-                                    <label class="form-check-label" for="requiresFile">Require File Upload</label>
-                                </div>
-                            </div>
-
-                            <!-- Notifications -->
-                            <div class="mb-4">
-                                <h6 class="mb-3">Notifications</h6>
-                                <div class="mb-3">
-                                    <label class="form-label">Notify on Start</label>
-                                    <select class="form-select select2" name="notify_on_start_channel_ids[]" multiple>
-                                        {{range .StartChannels}}
-                                            <option value="{{.ID}}" {{if .Selected }}selected{{end}}>
-                                                {{.Name}}
-                                            </option>
-                                        {{end}}
-                                    </select>
-                                </div>
-                                <div class="mb-3">
-                                    <label class="form-label">Notify on Success</label>
-                                    <select class="form-select select2" name="notify_on_success_channel_ids[]" multiple>
-                                        {{range .SuccessChannels}}
-                                            <option value="{{.ID}}" {{if .Selected}}selected{{end}}>
-                                                {{.Name}}
-                                            </option>
-                                        {{end}}
-                                    </select>
-                                </div>
-                                <div class="mb-3">
-                                    <label class="form-label">Notify on Failure</label>
-                                    <select class="form-select select2" name="notify_on_failure_channel_ids[]" multiple>
-                                        {{range .FailureChannels}}
-                                            <option value="{{.ID}}" {{if .Selected}}selected{{end}}>
-                                                {{.Name}}
-                                            </option>
-                                        {{end}}
-                                    </select>
-                                </div>
-                            </div>
-
-                            <div class="d-grid gap-2 mt-4">
-                                {{ if .Job.CreatedByAPI }}
-                                    <button class="btn btn-outline-light" disabled>Job created by API - must edit with API</button>
-                                {{ else }}
-                                <button type="submit" class="btn btn-primary">Save Changes</button>
-                                <button type="button" class="btn btn-outline-danger" onclick="confirmDelete('{{.Job.ID}}')">Delete Job</button>
-                                {{ end}}
-                            </div>
-                        </form>
-                    </div>
-                </div>
+    <div class="page page-medium">
+        <div class="crumbs"><a href="/">Projects</a><span class="sep" aria-hidden="true">/</span><a href="/projects/{{ .Project.ID }}">{{ .Project.Name }}</a><span class="sep" aria-hidden="true">/</span><a href="/projects/{{ .Project.ID }}/jobs/{{ .Job.ID }}/run">{{ .Job.Name }}</a><span class="sep" aria-hidden="true">/</span>Edit</div>
+        <div class="page-header">
+            <div class="page-header-text">
+                <h1>Edit {{ .Job.Name }}</h1>
+            </div>
+            <div class="page-actions">
+                <a href="/projects/{{ .Project.ID }}/jobs/{{ .Job.ID }}/versions" class="btn btn-outline-light">Version history</a>
+                <a href="/projects/{{ .Project.ID }}/jobs/{{ .Job.ID }}/run" class="btn btn-outline-light">Open job</a>
             </div>
         </div>
+
+        {{if .Error}}
+            <div class="alert alert-danger" role="alert">{{.Error}}</div>
+        {{end}}
+
+        <form method="POST" action="/projects/{{.Project.ID}}/jobs/{{.Job.ID}}/edit">
+            <section class="panel editor-section">
+                <div class="panel-head">
+                    <div class="panel-head-text">
+                        <h2 class="section-title">Basics</h2>
+                        <p class="section-sub">What the job is called and how long it may run.</p>
+                    </div>
+                </div>
+                <div class="panel-body">
+                    <div>
+                        <label for="name" class="form-label">Name</label>
+                        <input type="text" class="form-control" id="name" name="name" required value="{{.Job.Name}}">
+                    </div>
+                    <div>
+                        <label for="description" class="form-label">Description</label>
+                        <textarea class="form-control" id="description" name="description" rows="2">{{.Job.Description}}</textarea>
+                        <div class="form-text">Shown to the people who run this job. Say what it does in plain words.</div>
+                    </div>
+                    <div style="max-width: 240px">
+                        <label for="timeout" class="form-label">Timeout (seconds)</label>
+                        <input type="number" class="form-control" id="timeout" name="timeout_seconds" value="{{.Job.TimeoutSeconds}}">
+                    </div>
+                </div>
+            </section>
+            <section class="panel editor-section">
+                <div class="panel-head">
+                    <div class="panel-head-text">
+                        <h2 class="section-title">Inputs</h2>
+                        <p class="section-sub">What people are asked for when they run this job.</p>
+                    </div>
+                    <button type="button" class="btn btn-outline-light btn-sm" onclick="addArgument()">+ Add input</button>
+                </div>
+                <div class="panel-body">
+                    <div id="arguments-container"></div>
+                    <div class="form-check form-switch">
+                        <input class="form-check-input" type="checkbox" id="requiresFile" name="requires_file_upload" {{if .Job.RequiresFileUpload}}checked{{end}}>
+                        <label class="form-check-label" for="requiresFile">Ask for a file upload</label>
+                    </div>
+                </div>
+            </section>
+            <section class="panel editor-section">
+                <div class="panel-head">
+                    <div class="panel-head-text">
+                        <h2 class="section-title">Script</h2>
+                        <p class="section-sub">The bash script that runs. Start it with a shebang line such as #!/bin/bash.</p>
+                    </div>
+                </div>
+                <div class="panel-body">
+                    <textarea class="form-control font-monospace" id="script" name="script" rows="{{ .ScriptLines }}" spellcheck="false" aria-label="Script">{{.Job.Script}}</textarea>
+                    <div class="form-text">Inputs are available to the script as environment variables; project secrets too.</div>
+                </div>
+            </section>
+            <section class="panel editor-section">
+                <div class="panel-head">
+                    <div class="panel-head-text">
+                        <h2 class="section-title">Schedule</h2>
+                        <p class="section-sub">Optionally run this job automatically.</p>
+                    </div>
+                </div>
+                <div class="panel-body">
+                    <div>
+                        <label for="cronSchedule" class="form-label">Cron schedule</label>
+                        <input type="text" class="form-control font-monospace" id="cronSchedule" name="cron_schedule" value="{{.Job.CronSchedule}}" placeholder="e.g. 0 3 * * *">
+                        <div class="form-text">Standard 5-field cron: minute, hour, day of month, month, day of week.</div>
+                    </div>
+                    <div class="form-check form-switch">
+                        <input class="form-check-input" type="checkbox" id="scheduleEnabled" name="schedule_enabled" {{if .Job.ScheduleEnabled}}checked{{end}}>
+                        <label class="form-check-label" for="scheduleEnabled">Run on this schedule</label>
+                    </div>
+                    <div class="form-check form-switch">
+                        <input class="form-check-input" type="checkbox" id="allowConcurrent" name="allow_concurrent_runs" {{if .Job.AllowConcurrentRuns}}checked{{end}}>
+                        <label class="form-check-label" for="allowConcurrent">Allow runs to overlap</label>
+                    </div>
+                </div>
+            </section>
+            <section class="panel editor-section">
+                <div class="panel-head">
+                    <div class="panel-head-text">
+                        <h2 class="section-title">Notifications</h2>
+                        <p class="section-sub">Who hears about runs of this job.</p>
+                    </div>
+                </div>
+                <div class="panel-body">
+                    <div>
+                        <label class="form-label" for="notify_start">Notify when it starts</label>
+                        <select class="form-select select2" id="notify_start" name="notify_on_start_channel_ids[]" multiple>
+                            {{range .StartChannels}}
+                                <option value="{{.ID}}" {{if .Selected}}selected{{end}}>{{.Name}}</option>
+                            {{end}}
+                        </select>
+                    </div>
+                    <div>
+                        <label class="form-label" for="notify_success">Notify when it succeeds</label>
+                        <select class="form-select select2" id="notify_success" name="notify_on_success_channel_ids[]" multiple>
+                            {{range .SuccessChannels}}
+                                <option value="{{.ID}}" {{if .Selected}}selected{{end}}>{{.Name}}</option>
+                            {{end}}
+                        </select>
+                    </div>
+                    <div>
+                        <label class="form-label" for="notify_failure">Notify when it fails</label>
+                        <select class="form-select select2" id="notify_failure" name="notify_on_failure_channel_ids[]" multiple>
+                            {{range .FailureChannels}}
+                                <option value="{{.ID}}" {{if .Selected}}selected{{end}}>{{.Name}}</option>
+                            {{end}}
+                        </select>
+                    </div>
+                </div>
+            </section>
+            <div class="editor-actions">
+                {{ if .Job.CreatedByAPI }}
+                    <span class="text-muted">This job was created through the API and can only be changed there.</span>
+                {{ else }}
+                <button type="button" class="btn btn-outline-danger" onclick="confirmDelete('{{.Job.ID}}')">Delete job</button>
+                <span class="spacer"></span>
+                <a href="/projects/{{ .Project.ID }}/jobs/{{ .Job.ID }}/run" class="btn btn-outline-light">Cancel</a>
+                <button type="submit" class="btn btn-primary">Save changes</button>
+                {{ end }}
+            </div>
+        </form>
     </div>
-    <script src="https://cdn.jsdelivr.net/npm/jquery@3.7.1/dist/jquery.min.js"></script>
+
+<script src="https://cdn.jsdelivr.net/npm/jquery@3.7.1/dist/jquery.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
+    {{ template "shell-end" . }}
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
     <script>
         $(document).ready(function() {

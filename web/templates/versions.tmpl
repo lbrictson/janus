@@ -5,27 +5,26 @@
         <meta charset="UTF-8">
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
         <title>{{ .BrandName }} - Job Versions</title>
-        <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
-        <link href="/static/css/dark-theme.css" rel="stylesheet">
-        {{ template "favicon" . }}
+        {{ template "head-assets" . }}
     </head>
     <body>
-    {{ template "navbar" . }}
+    {{ template "shell-start" . }}
 
-    <div class="container py-4">
-        <div class="card">
-            <div class="card-body">
-                <div class="d-flex justify-content-between align-items-center mb-4">
-                    <div class="d-flex gap-3 align-items-center">
-                        <h5 class="card-title mb-0">Job Versions - {{.Job.Name}}</h5>
-                        <a href="/projects/{{.Project.ID}}/jobs/{{.Job.ID}}/edit" class="btn btn-primary">Back to Job</a>
-                    </div>
-                    <input type="text" class="form-control w-auto" id="versionSearch"
-                           placeholder="Search versions..." onkeyup="filterVersions()">
-                </div>
+    <div class="page ">
+        <div class="crumbs"><a href="/">Projects</a><span class="sep" aria-hidden="true">/</span><a href="/projects/{{ .Project.ID }}">{{ .Project.Name }}</a><span class="sep" aria-hidden="true">/</span><a href="/projects/{{ .Project.ID }}/jobs/{{ .Job.ID }}/run">{{ .Job.Name }}</a><span class="sep" aria-hidden="true">/</span>Versions</div>
+        <div class="page-header">
+            <div class="page-header-text">
+                <h1>Version history</h1>
+                <p>Every saved change to this job. Open one to see it or restore it.</p>
+            </div>
+            <div class="page-actions">
+                <input type="search" class="form-control search-input" id="versionSearch" placeholder="Search versions" aria-label="Search versions" oninput="filterVersions()">
+            </div>
+        </div>
+        <div class="panel">
 
                 <div class="table-responsive">
-                    <table class="table table-striped table-hover" id="versionsTable">
+                    <table class="table table-hover" id="versionsTable">
                         <thead>
                         <tr>
                             <th>Created At</th>
@@ -45,7 +44,7 @@
                                 <td>{{.ChangedByEmail}}</td>
                                 <td>
                                     <a href="/projects/{{$.Project.ID}}/jobs/{{$.Job.ID}}/versions/{{.ID}}"
-                                       class="btn btn-primary btn-sm">View</a>
+                                       class="btn btn-outline-light btn-sm">View</a>
                                 </td>
                             </tr>
                         {{end}}
@@ -54,8 +53,8 @@
                 </div>
             </div>
         </div>
-    </div>
 
+    {{ template "shell-end" . }}
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
     <script>
         function filterVersions() {
@@ -89,25 +88,23 @@
         <meta charset="UTF-8">
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
         <title>{{ .BrandName }} - Job Version</title>
-        <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+        {{ template "head-assets" . }}
         <link href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" rel="stylesheet" />
         <link href="https://cdn.jsdelivr.net/npm/select2-bootstrap-5-theme@1.3.0/dist/select2-bootstrap-5-theme.min.css" rel="stylesheet" />
-        <link href="/static/css/dark-theme.css" rel="stylesheet">
-        {{ template "favicon" . }}
     </head>
     <body>
-    {{ template "navbar" . }}
+    {{ template "shell-start" . }}
 
-    <div class="container py-4">
-        <div class="card">
-            <div class="card-body">
-                <div class="d-flex justify-content-between align-items-center mb-4">
-                    <div class="d-flex gap-3 align-items-center">
-                        <h5 class="card-title mb-0">Job - {{.Job.Name}} - {{ .Version.FriendlyCreatedTime }}</h5>
-                        <a href="/projects/{{.Project.ID}}/jobs/{{.Job.ID}}/versions"
-                           class="btn btn-primary">Back to Versions</a>
-                    </div>
-                </div>
+    <div class="page page-medium">
+        <div class="crumbs"><a href="/">Projects</a><span class="sep" aria-hidden="true">/</span><a href="/projects/{{ .Project.ID }}">{{ .Project.Name }}</a><span class="sep" aria-hidden="true">/</span><a href="/projects/{{ .Project.ID }}/jobs/{{ .Job.ID }}/run">{{ .Job.Name }}</a><span class="sep" aria-hidden="true">/</span><a href="/projects/{{ .Project.ID }}/jobs/{{ .Job.ID }}/versions">Versions</a><span class="sep" aria-hidden="true">/</span>{{ .Version.FriendlyCreatedTime }}</div>
+        <div class="page-header">
+            <div class="page-header-text">
+                <h1>Version from {{ .Version.FriendlyCreatedTime }}</h1>
+                <p>A saved copy of this job. Restore it to make it the current version.</p>
+            </div>
+        </div>
+        <div class="panel">
+            <div class="panel-body">
 
                 <form method="POST" action="/projects/{{.Project.ID}}/jobs/{{.Job.ID}}/versions/{{.Version.ID}}/restore">
                     <div class="mb-4">
@@ -184,7 +181,7 @@
                         <input type="text" class="form-control" value="{{.Version.ChangedByEmail}}" readonly>
                     </div>
 
-                    <div class="d-grid">
+                    <div class="form-actions">
                         <button type="submit" class="btn btn-primary">Restore Version</button>
                     </div>
                 </form>
@@ -193,6 +190,7 @@
     </div>
 
     <script src="https://cdn.jsdelivr.net/npm/jquery@3.7.1/dist/jquery.min.js"></script>
+    {{ template "shell-end" . }}
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
     <script>

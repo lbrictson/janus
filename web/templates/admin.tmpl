@@ -2,182 +2,151 @@
     <!DOCTYPE html>
     <html lang="en" data-bs-theme="dark">
     <head>
-        {{ template "favicon" . }}
         <meta charset="UTF-8">
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
-        <title>{{ .BrandName }} - Admin Settings</title>
-        <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
-        <link href="/static/css/dark-theme.css" rel="stylesheet">
+        <title>{{ .BrandName }} - Settings</title>
+        {{ template "head-assets" . }}
     </head>
     <body>
-    <!-- Navigation Header -->
-    {{ template "navbar" . }}
+    {{ template "shell-start" . }}
 
-    <!-- Main Content -->
-    <div class="container py-4">
-        <div class="card">
-            <div class="card-body">
-                <h5 class="card-title mb-4">Admin Settings</h5>
+    <div class="page page-narrow">
+        <div class="page-header">
+            <div class="page-header-text">
+                <h1>Settings</h1>
+                <p>Sign-in, email delivery, job limits and how long run history is kept.</p>
+            </div>
+        </div>
 
-                <!-- Tab Navigation -->
-                <ul class="nav nav-tabs mb-4" id="adminTabs" role="tablist">
-                    <li class="nav-item" role="presentation">
-                        <button class="nav-link active" data-bs-toggle="tab" data-bs-target="#security" type="button">
-                            Security
-                        </button>
-                    </li>
-                    <li class="nav-item" role="presentation">
-                        <button class="nav-link" data-bs-toggle="tab" data-bs-target="#smtp" type="button">
-                            SMTP
-                        </button>
-                    </li>
-                    <li class="nav-item" role="presentation">
-                        <button class="nav-link" data-bs-toggle="tab" data-bs-target="#jobSettings" type="button">
-                            Job Settings
-                        </button>
-                    </li>
-                    <li class="nav-item" role="presentation">
-                        <button class="nav-link" data-bs-toggle="tab" data-bs-target="#dataRetention" type="button">
-                            Data Retention
-                        </button>
-                    </li>
-                </ul>
+        <div class="panel">
+            <ul class="nav panel-tabs" id="adminTabs" role="tablist">
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link active" data-bs-toggle="tab" data-bs-target="#security" type="button" role="tab">Sign-in &amp; SSO</button>
+                </li>
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link" data-bs-toggle="tab" data-bs-target="#smtp" type="button" role="tab">Email (SMTP)</button>
+                </li>
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link" data-bs-toggle="tab" data-bs-target="#jobSettings" type="button" role="tab">Jobs</button>
+                </li>
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link" data-bs-toggle="tab" data-bs-target="#dataRetention" type="button" role="tab">Data retention</button>
+                </li>
+            </ul>
 
-                <!-- Tab Content -->
-                <div class="tab-content">
-                    <!-- Security Tab -->
-                    <div class="tab-pane fade show active" id="security">
-                        <form action="/admin/security" method="POST">
-                            <div class="mb-3">
-                                <div class="form-check form-switch">
-                                    <input class="form-check-input" type="checkbox" id="disablePasswordLogin"
-                                           name="disable_password_login" {{if .Security.DisablePasswordLogin}}checked{{end}}>
-                                    <label class="form-check-label" for="disablePasswordLogin">Disable Password Login</label>
-                                </div>
+            <div class="tab-content panel-body">
+                <div class="tab-pane fade show active" id="security" role="tabpanel">
+                    <form action="/admin/security" method="POST" class="d-flex flex-column gap-3">
+                        <p class="tab-intro">Choose how people sign in. Make sure SSO works before turning off password sign-in.</p>
+                        <div class="form-check form-switch">
+                            <input class="form-check-input" type="checkbox" id="enableSSO" name="enable_sso" {{if .Security.EnableSSO}}checked{{end}}>
+                            <label class="form-check-label" for="enableSSO">Enable single sign-on (SSO)</label>
+                        </div>
+                        <div class="form-check form-switch">
+                            <input class="form-check-input" type="checkbox" id="disablePasswordLogin" name="disable_password_login" {{if .Security.DisablePasswordLogin}}checked{{end}}>
+                            <label class="form-check-label" for="disablePasswordLogin">Disable password sign-in</label>
+                        </div>
+                        <hr class="my-1">
+                        <div>
+                            <label for="ssoProvider" class="form-label">SSO provider</label>
+                            <select class="form-select" id="ssoProvider" name="sso_provider">
+                                <option value="azureadv2" {{if eq .Security.SSOProvider "azureadv2"}}selected{{end}}>Microsoft Entra</option>
+                                <option value="google" {{if eq .Security.SSOProvider "google"}}selected{{end}}>Google</option>
+                                <option value="oidc" {{if eq .Security.SSOProvider "oidc"}}selected{{end}}>OpenID Connect</option>
+                            </select>
+                        </div>
+                        <div class="row g-3">
+                            <div class="col-12 col-md-6">
+                                <label for="ssoClientID" class="form-label">Client ID</label>
+                                <input type="text" class="form-control" id="ssoClientID" name="sso_client_id" value="{{.Security.SSOClientID}}">
                             </div>
-                            <div class="mb-3">
-                                <div class="form-check form-switch">
-                                    <input class="form-check-input" type="checkbox" id="enableSSO"
-                                           name="enable_sso" {{if .Security.EnableSSO}}checked{{end}}>
-                                    <label class="form-check-label" for="enableSSO">Enable SSO</label>
-                                </div>
+                            <div class="col-12 col-md-6">
+                                <label for="ssoClientSecret" class="form-label">Client secret</label>
+                                <input type="password" class="form-control" id="ssoClientSecret" name="sso_client_secret" value="{{.Security.SSOClientSecret}}" autocomplete="off">
                             </div>
-                            <div class="mb-3">
-                                <label for="ssoProvider" class="form-label">SSO Provider</label>
-                                <select class="form-select" id="ssoProvider" name="sso_provider">
-                                    <option value="azureadv2" {{if eq .Security.SSOProvider "azureadv2"}}selected{{end}}>Entra</option>
-                                    <option value="google" {{if eq .Security.SSOProvider "google"}}selected{{end}}>Google</option>
-                                    <option value="oidc" {{if eq .Security.SSOProvider "oidc"}}selected{{end}}>Open ID Connect</option>
-                                </select>
-                            </div>
-                            <div class="mb-3">
-                                <label for="ssoClientID" class="form-label">SSO Client ID</label>
-                                <input type="text" class="form-control" id="ssoClientID" name="sso_client_id"
-                                       value="{{.Security.SSOClientID}}">
-                            </div>
-                            <div class="mb-3">
-                                <label for="ssoClientSecret" class="form-label">SSO Client Secret</label>
-                                <input type="password" class="form-control" id="ssoClientSecret" name="sso_client_secret"
-                                       value="{{.Security.SSOClientSecret}}">
-                            </div>
-                            <div class="mb-3 oidc-only">
-                                <label for="ssoAuthURL" class="form-label">Discovery URL</label>
-                                <input type="text" class="form-control" id="ssoAuthURL" name="sso_auth_url"
-                                       value="{{.Security.SSOAuthorizationURL}}">
-                            </div>
-                            <div class="mb-3 entra-only" style="display: none;">
-                                <label for="entraTenantID" class="form-label">Entra Tenant ID</label>
-                                <input type="text" class="form-control" id="entraTenantID" name="entra_tenant_id"
-                                       value="{{.Security.EntraTenantID}}">
-                            </div>
-                            <button type="submit" class="btn btn-primary">Save</button>
-                        </form>
-                    </div>
+                        </div>
+                        <div class="oidc-only">
+                            <label for="ssoAuthURL" class="form-label">Discovery URL</label>
+                            <input type="text" class="form-control" id="ssoAuthURL" name="sso_auth_url" value="{{.Security.SSOAuthorizationURL}}">
+                        </div>
+                        <div class="entra-only" style="display: none;">
+                            <label for="entraTenantID" class="form-label">Entra tenant ID</label>
+                            <input type="text" class="form-control" id="entraTenantID" name="entra_tenant_id" value="{{.Security.EntraTenantID}}">
+                        </div>
+                        <div class="form-actions"><button type="submit" class="btn btn-primary">Save sign-in settings</button></div>
+                    </form>
+                </div>
 
-                    <!-- SMTP Tab -->
-                    <div class="tab-pane fade" id="smtp">
-                        <form action="/admin/smtp" method="POST">
-                            <div class="mb-3">
+                <div class="tab-pane fade" id="smtp" role="tabpanel">
+                    <form action="/admin/smtp" method="POST" class="d-flex flex-column gap-3">
+                        <p class="tab-intro">The mail server used for email notifications.</p>
+                        <div class="row g-3">
+                            <div class="col-12 col-md-8">
                                 <label for="smtpHostname" class="form-label">Hostname</label>
-                                <input type="text" class="form-control" id="smtpHostname" name="hostname"
-                                       value="{{.SMTP.SMTPServer}}">
+                                <input type="text" class="form-control" id="smtpHostname" name="hostname" value="{{.SMTP.SMTPServer}}">
                             </div>
-                            <div class="mb-3">
+                            <div class="col-12 col-md-4">
                                 <label for="smtpPort" class="form-label">Port</label>
-                                <input type="number" class="form-control" id="smtpPort" name="port"
-                                       value="{{.SMTP.SMTPPort}}">
+                                <input type="number" class="form-control" id="smtpPort" name="port" value="{{.SMTP.SMTPPort}}">
                             </div>
-                            <div class="mb-3">
+                            <div class="col-12 col-md-6">
                                 <label for="smtpUsername" class="form-label">Username</label>
-                                <input type="text" class="form-control" id="smtpUsername" name="username"
-                                       value="{{.SMTP.SMTPUsername}}">
+                                <input type="text" class="form-control" id="smtpUsername" name="username" value="{{.SMTP.SMTPUsername}}">
                             </div>
-                            <div class="mb-3">
+                            <div class="col-12 col-md-6">
                                 <label for="smtpPassword" class="form-label">Password</label>
-                                <input type="password" class="form-control" id="smtpPassword" name="password"
-                                       value="{{.SMTP.SMTPPassword}}">
+                                <input type="password" class="form-control" id="smtpPassword" name="password" value="{{.SMTP.SMTPPassword}}" autocomplete="off">
                             </div>
-                            <div class="mb-3">
-                                <label for="smtpFromAddress" class="form-label">From Address</label>
-                                <input type="email" class="form-control" id="smtpFromAddress" name="from_address"
-                                       value="{{.SMTP.SMTPSender}}">
+                            <div class="col-12">
+                                <label for="smtpFromAddress" class="form-label">From address</label>
+                                <input type="email" class="form-control" id="smtpFromAddress" name="from_address" value="{{.SMTP.SMTPSender}}">
                             </div>
-                            <button type="submit" class="btn btn-primary">Save</button>
-                        </form>
-                    </div>
+                        </div>
+                        <div class="form-actions"><button type="submit" class="btn btn-primary">Save email settings</button></div>
+                    </form>
+                </div>
 
-                    <!-- Job Settings Tab -->
-                    <div class="tab-pane fade" id="jobSettings">
-                        <form action="/admin/job-settings" method="POST">
-                            <div class="mb-3">
-                                <label for="defaultTimeout" class="form-label">Default Timeout (seconds)</label>
-                                <input type="number" class="form-control" id="defaultTimeout" name="default_timeout"
-                                       value="{{.JobSettings.DefaultTimeoutSeconds}}">
+                <div class="tab-pane fade" id="jobSettings" role="tabpanel">
+                    <form action="/admin/job-settings" method="POST" class="d-flex flex-column gap-3">
+                        <p class="tab-intro">Defaults and limits that apply to every job.</p>
+                        <div class="row g-3">
+                            <div class="col-12 col-md-6">
+                                <label for="defaultTimeout" class="form-label">Default timeout (seconds)</label>
+                                <input type="number" class="form-control" id="defaultTimeout" name="default_timeout" value="{{.JobSettings.DefaultTimeoutSeconds}}">
+                                <div class="form-text">Used for new jobs unless they set their own.</div>
                             </div>
-                            <div class="mb-3">
-                                <label for="maxConcurrentJobs" class="form-label">Max Concurrent Jobs</label>
-                                <input type="number" class="form-control" id="maxConcurrentJobs" name="max_concurrent_jobs"
-                                       value="{{.JobSettings.MaxConcurrentJobs}}">
+                            <div class="col-12 col-md-6">
+                                <label for="maxConcurrentJobs" class="form-label">Max concurrent jobs</label>
+                                <input type="number" class="form-control" id="maxConcurrentJobs" name="max_concurrent_jobs" value="{{.JobSettings.MaxConcurrentJobs}}">
+                                <div class="form-text">How many jobs may run at the same time.</div>
                             </div>
-                            <button type="submit" class="btn btn-primary">Save</button>
-                        </form>
-                    </div>
+                        </div>
+                        <div class="form-actions"><button type="submit" class="btn btn-primary">Save job settings</button></div>
+                    </form>
+                </div>
 
-                    <!-- Data Retention Tab -->
-                    <div class="tab-pane fade" id="dataRetention">
-                        <form action="/admin/data-retention" method="POST">
-                            <div class="mb-3">
-                                <label for="jobHistoryDays" class="form-label">Job History Days</label>
-                                <input type="number" class="form-control" id="job_history_days" name="job_history_days"
-                                       value="{{.DataRetention.DaysToKeep}}">
-                            </div>
-                            <button type="submit" class="btn btn-primary">Save</button>
-                        </form>
-                    </div>
+                <div class="tab-pane fade" id="dataRetention" role="tabpanel">
+                    <form action="/admin/data-retention" method="POST" class="d-flex flex-column gap-3">
+                        <p class="tab-intro">Older run history and output is deleted automatically.</p>
+                        <div style="max-width: 320px">
+                            <label for="job_history_days" class="form-label">Keep run history for (days)</label>
+                            <input type="number" class="form-control" id="job_history_days" name="job_history_days" value="{{.DataRetention.DaysToKeep}}">
+                        </div>
+                        <div class="form-actions"><button type="submit" class="btn btn-primary">Save retention</button></div>
+                    </form>
                 </div>
             </div>
         </div>
     </div>
 
+    {{ template "shell-end" . }}
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
     <script>
-        // Show/hide Entra Tenant ID field based on SSO provider selection
-        document.getElementById('ssoProvider').addEventListener('change', function() {
-            const entraTenantField = document.querySelector('.entra-only');
-            const oidcTenantField = document.querySelector('.oidc-only');
-            if (this.value === 'azureadv2') {
-                entraTenantField.style.display = 'block';
-            } else {
-                entraTenantField.style.display = 'none';
-            }
-            if (this.value === 'oidc') {
-                oidcTenantField.style.display = 'block';
-            } else {
-                oidcTenantField.style.display = 'none';
-            }
+        // Show the tenant ID field for Entra and the discovery URL for OpenID Connect
+        document.getElementById('ssoProvider').addEventListener('change', function () {
+            document.querySelector('.entra-only').style.display = this.value === 'azureadv2' ? 'block' : 'none';
+            document.querySelector('.oidc-only').style.display = this.value === 'oidc' ? 'block' : 'none';
         });
-
-        // Trigger initial state
         document.getElementById('ssoProvider').dispatchEvent(new Event('change'));
     </script>
     </body>

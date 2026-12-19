@@ -5,90 +5,74 @@
         <meta charset="UTF-8">
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
         <title>{{ .BrandName }} - Users</title>
-        <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
-        <link href="/static/css/dark-theme.css" rel="stylesheet">
-        {{ template "favicon" . }}
+        {{ template "head-assets" . }}
     </head>
     <body>
-    <!-- Navigation Header -->
-    {{ template "navbar" . }}
+    {{ template "shell-start" . }}
 
-    <!-- Main Content -->
-    <div class="container py-4">
-        <div class="card">
-            <div class="card-body">
-                <div class="d-flex justify-content-between align-items-center mb-4">
-                    <div class="d-flex gap-3 align-items-center">
-                        <h5 class="card-title mb-0"></h5>
-                        <a href="/users/new" class="btn btn-primary">Add a user</a>
-                    </div>
-                    <input type="text" class="form-control w-auto" id="userSearch"
-                           placeholder="Search by email..." onkeyup="filterUsers()">
-                </div>
-                {{ $callerEmail := .email }}
-                <div class="table-responsive">
-                    <table class="table table-striped table-hover" id="usersTable">
-                        <thead>
-                        <tr>
-                            <th>Email</th>
-                            <th>Role</th>
-                            <th>Auth Method</th>
-                            <th>Number of Projects</th>
-                            <th>Actions</th>
-                        </tr>
-                        </thead>
-                        <tbody>
-                        {{range .Users}}
-                            <tr>
-                                <td>{{.Email}}</td>
-                                <td>
-                                    {{if eq .Role "Admin"}}
-                                        <span class="badge bg-primary">Admin</span>
-                                    {{else}}
-                                        <span class="badge bg-secondary">User</span>
-                                    {{end}}
-                                </td>
-                                <td>
-                                    {{ if .IsSSO }}
-                                        <span class="badge bg-primary">SSO</span>
-                                    {{ else }}
-                                        <span class="badge bg-secondary">Internal</span>
-                                    {{ end }}
-                                </td>
-                                <td>{{.ProjectCount}}</td>
-                                <td>
-                                    <div class="d-flex gap-2">
-                                        <a href="/users/{{.ID}}/edit" class="btn btn-primary btn-sm">Edit</a>
-                                    </div>
-                                </td>
-                            </tr>
-                        {{end}}
-                        </tbody>
-                    </table>
-                </div>
+    <div class="page">
+        <div class="page-header">
+            <div class="page-header-text">
+                <h1>Users</h1>
+                <p>Everyone who can sign in, their role and how many projects they can reach.</p>
             </div>
+            <div class="page-actions">
+                <input type="search" class="form-control search-input" id="userSearch"
+                       placeholder="Search by email" aria-label="Search by email" oninput="filterUsers()">
+                <a href="/users/new" class="btn btn-primary">+ Add user</a>
+            </div>
+        </div>
+
+        <div class="panel panel-table">
+            <table class="table table-hover" id="usersTable">
+                <thead>
+                <tr>
+                    <th scope="col" style="width: 40%">User</th>
+                    <th scope="col">Role</th>
+                    <th scope="col">Sign-in</th>
+                    <th scope="col">Projects</th>
+                    <th scope="col"><span class="visually-hidden">Actions</span></th>
+                </tr>
+                </thead>
+                <tbody>
+                {{range .Users}}
+                    <tr>
+                        <td>
+                            <div class="d-flex align-items-center gap-3">
+                                <span class="app-avatar" aria-hidden="true">{{ initials .Email }}</span>
+                                <a href="/users/{{.ID}}/edit" class="cell-title text-reset text-decoration-none">{{.Email}}</a>
+                            </div>
+                        </td>
+                        <td>
+                            {{if eq .Role "Admin"}}
+                                <span class="badge bg-primary">Admin</span>
+                            {{else}}
+                                <span class="badge bg-secondary">User</span>
+                            {{end}}
+                        </td>
+                        <td>{{ if .IsSSO }}SSO{{ else }}<span class="text-muted">Password</span>{{ end }}</td>
+                        <td>{{.ProjectCount}}</td>
+                        <td>
+                            <div class="row-actions">
+                                <a href="/users/{{.ID}}/edit" class="btn btn-outline-light btn-sm">Edit</a>
+                            </div>
+                        </td>
+                    </tr>
+                {{end}}
+                </tbody>
+            </table>
         </div>
     </div>
 
+    {{ template "shell-end" . }}
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
     <script>
         function filterUsers() {
-            const input = document.getElementById('userSearch');
-            const filter = input.value.toLowerCase();
-            const table = document.getElementById('usersTable');
-            const rows = table.getElementsByTagName('tr');
-
-            for (let i = 1; i < rows.length; i++) {
-                const emailCell = rows[i].getElementsByTagName('td')[0];
-                if (emailCell) {
-                    const emailText = emailCell.textContent || emailCell.innerText;
-                    if (emailText.toLowerCase().indexOf(filter) > -1) {
-                        rows[i].style.display = '';
-                    } else {
-                        rows[i].style.display = 'none';
-                    }
-                }
-            }
+            const filter = document.getElementById('userSearch').value.toLowerCase();
+            document.querySelectorAll('#usersTable tbody tr').forEach(function (row) {
+                const cell = row.querySelector('td');
+                row.style.display = cell && cell.textContent.toLowerCase().includes(filter) ? '' : 'none';
+            });
         }
     </script>
     </body>
@@ -102,57 +86,50 @@
         <meta charset="UTF-8">
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
         <title>{{ .BrandName }} - New User</title>
-        <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
-        <link href="/static/css/dark-theme.css" rel="stylesheet">
-        {{ template "favicon" . }}
+        {{ template "head-assets" . }}
     </head>
     <body>
-    <!-- Navigation Header -->
-    {{ template "navbar" . }}
+    {{ template "shell-start" . }}
 
-    <!-- Main Content -->
-    <div class="container-fluid py-4">
-        <div class="row justify-content-center">
-            <div class="col-12 col-md-8 col-lg-6">
-                <div class="card">
-                    <div class="card-body p-4">
-                        <h5 class="card-title mb-4">Add New User</h5>
-
-                        {{if .Error}}
-                            <div class="alert alert-danger" role="alert">
-                                {{.Error}}
-                            </div>
-                        {{end}}
-
-                        <form method="POST" action="/users/new">
-                            <div class="mb-3">
-                                <label for="email" class="form-label">Email</label>
-                                <input type="email" class="form-control" id="email"
-                                       name="email" required autocomplete="email"
-                                       value="{{.Email}}">
-                            </div>
-                            <div class="mb-3">
-                                <label for="password" class="form-label">Password</label>
-                                <input type="password" class="form-control" id="password"
-                                       name="password" required autocomplete="new-password">
-                            </div>
-                            <div class="mb-3">
-                                <label for="role" class="form-label">Role</label>
-                                <select class="form-select" id="role" name="role" required>
-                                    <option value="user" {{if eq .Role "user"}}selected{{end}}>User</option>
-                                    <option value="admin" {{if eq .Role "admin"}}selected{{end}}>Admin</option>
-                                </select>
-                            </div>
-                            <div class="d-grid">
-                                <button type="submit" class="btn btn-primary">Create User</button>
-                            </div>
-                        </form>
-                    </div>
-                </div>
+    <div class="page page-narrow">
+        <div class="crumbs"><a href="/users">Users</a><span class="sep" aria-hidden="true">/</span>New user</div>
+        <div class="page-header">
+            <div class="page-header-text">
+                <h1>Add a user</h1>
+                <p>They can sign in with this email and password. You can give them project access afterwards.</p>
             </div>
         </div>
+
+        {{if .Error}}
+            <div class="alert alert-danger" role="alert">{{.Error}}</div>
+        {{end}}
+
+        <form method="POST" action="/users/new" class="panel">
+            <div class="panel-body d-flex flex-column gap-3">
+                <div>
+                    <label for="email" class="form-label">Email</label>
+                    <input type="email" class="form-control" id="email" name="email" required autocomplete="email" value="{{.Email}}">
+                </div>
+                <div>
+                    <label for="password" class="form-label">Password</label>
+                    <input type="password" class="form-control" id="password" name="password" required autocomplete="new-password">
+                </div>
+                <div>
+                    <label for="role" class="form-label">Role</label>
+                    <select class="form-select" id="role" name="role" required>
+                        <option value="user" {{if eq .Role "user"}}selected{{end}}>User: runs jobs in projects they're given</option>
+                        <option value="admin" {{if eq .Role "admin"}}selected{{end}}>Admin: full access to everything</option>
+                    </select>
+                </div>
+                <div class="form-actions">
+                    <a href="/users" class="btn btn-outline-light">Cancel</a>
+                    <button type="submit" class="btn btn-primary">Create user</button>
+                </div>
+            </div>
+        </form>
     </div>
 
+    {{ template "shell-end" . }}
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
     </body>
     </html>
