@@ -26,12 +26,15 @@ func compareHashAndPassword(hashedPassword []byte, password string) error {
 	return bcrypt.CompareHashAndPassword(hashedPassword, []byte(password))
 }
 
+const maxPasswordBytes = 72
+
 func validatePassword(password string) error {
 	if len(password) < 8 {
 		return errors.New(fmt.Sprintf("password must be at least %v characters long", 8))
 	}
-	if len(password) > 128 {
-		return errors.New(fmt.Sprintf("password must be at most %v characters long", 128))
+	// bcrypt refuses anything longer than 72 bytes
+	if len(password) > maxPasswordBytes {
+		return errors.New(fmt.Sprintf("password must be at most %v characters long", maxPasswordBytes))
 	}
 	return nil
 }
@@ -92,24 +95,41 @@ func middlewareAPIAdminRequired(next echo.HandlerFunc) echo.HandlerFunc {
 	}
 }
 
-func middlewareMustBeLoggedIn(next echo.HandlerFunc) echo.HandlerFunc {
-	return func(c echo.Context) error {
-		s, err := getSession(c)
-		if err != nil {
-			slog.Error("error getting session", "error", err)
-			return c.Redirect(http.StatusFound, "/login")
+// contextKeyCurrentUser is where the logged in user is kept for the rest of the request
+const contextKeyCurrentUser = "currentUser"
+
+// middlewareMustBeLoggedIn only lets a request through when its session belongs to a user
+// that still exists. The role comes from the database on every request, not from the cookie,
+// so deleting or demoting a user takes effect straight away.
+func middlewareMustBeLoggedIn(db *ent.Client) echo.MiddlewareFunc {
+	return func(next echo.HandlerFunc) echo.HandlerFunc {
+		return func(c echo.Context) error {
+			s, err := getSession(c)
+			if err != nil {
+				slog.Error("error getting session", "error", err)
+				return c.Redirect(http.StatusFound, "/login")
+			}
+			userID, ok := s.Values["userID"].(int)
+			if !ok {
+				return c.Redirect(http.StatusFound, "/login")
+			}
+			u, err := db.User.Query().WithProjectUsers().Where(user.IDEQ(userID)).Only(c.Request().Context())
+			if err != nil {
+				if !ent.IsNotFound(err) {
+					slog.Error("error loading session user", "error", err)
+				}
+				return c.Redirect(http.StatusFound, "/login")
+			}
+			globalRole := "user"
+			if u.Admin {
+				globalRole = "admin"
+			}
+			c.Set(contextKeyCurrentUser, u)
+			c.Set("userID", u.ID)
+			c.Set("email", u.Email)
+			c.Set("globalRole", globalRole)
+			return next(c)
 		}
-		userID, ok := s.Values["userID"]
-		if !ok {
-			return c.Redirect(http.StatusFound, "/login")
-		}
-		if userID == nil {
-			return c.Redirect(http.StatusFound, "/login")
-		}
-		c.Set("userID", userID)
-		c.Set("email", s.Values["email"])
-		c.Set("globalRole", s.Values["globalRole"])
-		return next(c)
 	}
 }
 

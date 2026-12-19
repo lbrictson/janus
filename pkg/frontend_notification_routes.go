@@ -282,34 +282,34 @@ func deleteNotificationChannel(db *ent.Client) echo.HandlerFunc {
 			return renderErrorPage(c, "Error getting jobs", http.StatusInternalServerError)
 		}
 		for _, j := range jobsWithThisChannel {
-			needsUpdate := false
-			for i, channel := range j.NotifyOnFailureChannelIds {
-				if channel == channelID {
-					// Remove offending channel from array
-					j.NotifyOnFailureChannelIds = append(j.NotifyOnFailureChannelIds[:i], j.NotifyOnFailureChannelIds[i+1:]...)
-					needsUpdate = true
-				}
+			start, startChanged := withoutChannelID(j.NotifyOnStartChannelIds, channelID)
+			success, successChanged := withoutChannelID(j.NotifyOnSuccessChannelIds, channelID)
+			failure, failureChanged := withoutChannelID(j.NotifyOnFailureChannelIds, channelID)
+			if !startChanged && !successChanged && !failureChanged {
+				continue
 			}
-			for i, channel := range j.NotifyOnSuccessChannelIds {
-				if channel == channelID {
-					// Remove offending channel from array
-					j.NotifyOnSuccessChannelIds = append(j.NotifyOnSuccessChannelIds[:i], j.NotifyOnSuccessChannelIds[i+1:]...)
-					needsUpdate = true
-				}
-			}
-			for i, channel := range j.NotifyOnFailureChannelIds {
-				if channel == channelID {
-					// Remove offending channel from array
-					j.NotifyOnFailureChannelIds = append(j.NotifyOnFailureChannelIds[:i], j.NotifyOnFailureChannelIds[i+1:]...)
-					needsUpdate = true
-				}
-			}
-			if needsUpdate {
-				db.Job.UpdateOne(j).SetNotifyOnFailureChannelIds(j.NotifyOnFailureChannelIds).SetNotifyOnSuccessChannelIds(j.NotifyOnSuccessChannelIds).SetNotifyOnFailureChannelIds(j.NotifyOnFailureChannelIds).Exec(c.Request().Context())
+			err = db.Job.UpdateOne(j).
+				SetNotifyOnStartChannelIds(start).
+				SetNotifyOnSuccessChannelIds(success).
+				SetNotifyOnFailureChannelIds(failure).
+				Exec(c.Request().Context())
+			if err != nil {
+				slog.Error("error removing deleted notification channel from job", "error", err, "job_id", j.ID)
 			}
 		}
 		return c.Redirect(http.StatusSeeOther, "/notifications")
 	}
+}
+
+// withoutChannelID returns ids with every occurrence of channelID removed, and whether anything was removed
+func withoutChannelID(ids []int, channelID int) ([]int, bool) {
+	kept := make([]int, 0, len(ids))
+	for _, id := range ids {
+		if id != channelID {
+			kept = append(kept, id)
+		}
+	}
+	return kept, len(kept) != len(ids)
 }
 
 func formEditNotificationChannel(db *ent.Client) echo.HandlerFunc {

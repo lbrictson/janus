@@ -8,6 +8,7 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
 	"time"
@@ -105,65 +106,10 @@ func formCreateJob(db *ent.Client) echo.HandlerFunc {
 		}
 
 		// Process arguments from form data
-		argNames := c.Request().Form["arg_names[]"]
-		argTypes := c.Request().Form["arg_types[]"]
-		argDefaults := c.Request().Form["arg_defaults[]"]
-		argAllowedValues := c.Request().Form["arg_allowed_values[]"]
-		argSensitive := c.Request().Form["arg_sensitive[]"]
-		// Create a map of sensitive indexes
-		sensitiveMap := make(map[int]bool)
-		for _, v := range argSensitive {
-			// The value will be the string representation of the index
-			if idx, err := strconv.Atoi(v); err == nil {
-				sensitiveMap[idx] = true
-			}
-		}
-		doesJobHaveArgumentWithoutDefaultValue := false
 		needToScheduleCron := false
-		arguments := make([]schema.JobArgument, 0)
-		for i := 0; i < len(argNames); i++ {
-			if argNames[i] == "" {
-				continue
-			}
-
-			var allowedValues []string
-			if argAllowedValues[i] != "" {
-				allowedValues = strings.Split(argAllowedValues[i], ",")
-				for j := range allowedValues {
-					allowedValues[j] = strings.TrimSpace(allowedValues[j])
-				}
-			}
-
-			if len(allowedValues) > 0 {
-				if argDefaults[i] != "" {
-					defaultValueValid := false
-					for _, v := range allowedValues {
-						if v == argDefaults[i] {
-							defaultValueValid = true
-							break
-						}
-					}
-					if !defaultValueValid {
-						return renderErrorPage(c, "Default value must be one of the allowed values for argument "+argNames[i], http.StatusBadRequest)
-					}
-				} else {
-					return renderErrorPage(c, "Default value is required for argument "+argNames[i], http.StatusBadRequest)
-				}
-			}
-			if argDefaults[i] == "" {
-				doesJobHaveArgumentWithoutDefaultValue = true
-			}
-			argType := "string" // Default type
-			if i < len(argTypes) && argTypes[i] != "" {
-				argType = argTypes[i]
-			}
-			arguments = append(arguments, schema.JobArgument{
-				Name:          argNames[i],
-				Type:          argType,
-				DefaultValue:  argDefaults[i],
-				AllowedValues: allowedValues,
-				Sensitive:     sensitiveMap[i],
-			})
+		arguments, doesJobHaveArgumentWithoutDefaultValue, err := parseJobArgumentsForm(c.Request().Form)
+		if err != nil {
+			return renderErrorPage(c, err.Error(), http.StatusBadRequest)
 		}
 		cronNextRunTime := time.Now()
 		if scheduleEnabled {
@@ -270,6 +216,68 @@ func formCreateJob(db *ent.Client) echo.HandlerFunc {
 		// Redirect to the project view page
 		return c.Redirect(http.StatusSeeOther, fmt.Sprintf("/projects/%s", projectID))
 	}
+}
+
+// parseJobArgumentsForm reads a job's arguments from the create/edit job form. Every argument
+// row posts one value per field, so the fields are matched up by position. It also reports
+// whether any argument has no default value, which rules out scheduling the job.
+func parseJobArgumentsForm(form url.Values) ([]schema.JobArgument, bool, error) {
+	argNames := form["arg_names[]"]
+	argTypes := form["arg_types[]"]
+	argDefaults := form["arg_defaults[]"]
+	argAllowedValues := form["arg_allowed_values[]"]
+	argSensitive := form["arg_sensitive[]"]
+	valueAt := func(values []string, i int) string {
+		if i < len(values) {
+			return values[i]
+		}
+		return ""
+	}
+	hasArgumentWithoutDefault := false
+	arguments := make([]schema.JobArgument, 0)
+	for i := 0; i < len(argNames); i++ {
+		if argNames[i] == "" {
+			continue
+		}
+		defaultValue := valueAt(argDefaults, i)
+		var allowedValues []string
+		if raw := valueAt(argAllowedValues, i); raw != "" {
+			allowedValues = strings.Split(raw, ",")
+			for j := range allowedValues {
+				allowedValues[j] = strings.TrimSpace(allowedValues[j])
+			}
+		}
+		if len(allowedValues) > 0 {
+			if defaultValue == "" {
+				return nil, false, fmt.Errorf("Default value is required for argument %s", argNames[i])
+			}
+			defaultValueValid := false
+			for _, v := range allowedValues {
+				if v == defaultValue {
+					defaultValueValid = true
+					break
+				}
+			}
+			if !defaultValueValid {
+				return nil, false, fmt.Errorf("Default value must be one of the allowed values for argument %s", argNames[i])
+			}
+		}
+		if defaultValue == "" {
+			hasArgumentWithoutDefault = true
+		}
+		argType := valueAt(argTypes, i)
+		if argType == "" {
+			argType = "string" // Default type
+		}
+		arguments = append(arguments, schema.JobArgument{
+			Name:          argNames[i],
+			Type:          argType,
+			DefaultValue:  defaultValue,
+			AllowedValues: allowedValues,
+			Sensitive:     valueAt(argSensitive, i) == "true",
+		})
+	}
+	return arguments, hasArgumentWithoutDefault, nil
 }
 
 func renderEditJobPage(db *ent.Client) echo.HandlerFunc {
@@ -405,64 +413,10 @@ func formEditJob(db *ent.Client) echo.HandlerFunc {
 		scheduleEnabled := c.FormValue("schedule_enabled") == "on"
 		allowConcurrentRuns := c.FormValue("allow_concurrent_runs") == "on"
 		requiresFileUpload := c.FormValue("requires_file_upload") == "on"
-		argNames := c.Request().Form["arg_names[]"]
-		argTypes := c.Request().Form["arg_types[]"]
-		argDefaults := c.Request().Form["arg_defaults[]"]
-		argAllowedValues := c.Request().Form["arg_allowed_values[]"]
-		argSensitive := c.Request().Form["arg_sensitive[]"]
-		sensitiveMap := make(map[int]bool)
-		for _, v := range argSensitive {
-			// The value will be the string representation of the index
-			if idx, err := strconv.Atoi(v); err == nil {
-				sensitiveMap[idx] = true
-			}
-		}
 		needToScheduleCron := false
-		doesJobHaveArgumentWithoutDefaultValue := false
-		arguments := make([]schema.JobArgument, 0)
-		for i := 0; i < len(argNames); i++ {
-			if argNames[i] == "" {
-				continue
-			}
-
-			var allowedValues []string
-			if argAllowedValues[i] != "" {
-				allowedValues = strings.Split(argAllowedValues[i], ",")
-				for j := range allowedValues {
-					allowedValues[j] = strings.TrimSpace(allowedValues[j])
-				}
-			}
-
-			if len(allowedValues) > 0 {
-				if argDefaults[i] != "" {
-					defaultValueValid := false
-					for _, v := range allowedValues {
-						if v == argDefaults[i] {
-							defaultValueValid = true
-							break
-						}
-					}
-					if !defaultValueValid {
-						return renderErrorPage(c, "Default value must be one of the allowed values for argument "+argNames[i], http.StatusBadRequest)
-					}
-				} else {
-					return renderErrorPage(c, "Default value is required for argument "+argNames[i], http.StatusBadRequest)
-				}
-			}
-			if argDefaults[i] == "" {
-				doesJobHaveArgumentWithoutDefaultValue = true
-			}
-			argType := "string" // Default type
-			if i < len(argTypes) && argTypes[i] != "" {
-				argType = argTypes[i]
-			}
-			arguments = append(arguments, schema.JobArgument{
-				Name:          argNames[i],
-				Type:          argType,
-				DefaultValue:  argDefaults[i],
-				AllowedValues: allowedValues,
-				Sensitive:     sensitiveMap[i],
-			})
+		arguments, doesJobHaveArgumentWithoutDefaultValue, err := parseJobArgumentsForm(c.Request().Form)
+		if err != nil {
+			return renderErrorPage(c, err.Error(), http.StatusBadRequest)
 		}
 		cronNextRunTime := time.Now()
 		if scheduleEnabled {
@@ -510,7 +464,7 @@ func formEditJob(db *ent.Client) echo.HandlerFunc {
 				failureChannels = append(failureChannels, channelID)
 			}
 		}
-		_, err = db.Job.UpdateOneID(jobIDInt).
+		updatedJob, err := db.Job.UpdateOneID(jobIDInt).
 			SetName(form.Name).
 			SetDescription(form.Description).
 			SetTimeoutSeconds(form.TimeoutSeconds).
@@ -530,8 +484,11 @@ func formEditJob(db *ent.Client) echo.HandlerFunc {
 			slog.Error("error updating job", "error", err)
 			return renderErrorPage(c, "Error updating job", http.StatusInternalServerError)
 		}
+		// Schedule with the saved job so a changed schedule takes effect, and stop a schedule that was turned off
 		if needToScheduleCron {
-			addCronJob(db, j)
+			addCronJob(db, updatedJob)
+		} else {
+			removeCronJob(updatedJob)
 		}
 		// Create the version
 		_, err = db.JobVersion.Create().
@@ -570,11 +527,8 @@ func hookDeleteJob(db *ent.Client) echo.HandlerFunc {
 		if !canUserEditProject(db, self.ID, j.Edges.Project.ID) {
 			return renderErrorPage(c, "You do not have permission to delete this job", http.StatusForbidden)
 		}
-		// Remove it from cron if it has a schedule enabled
-		if j.ScheduleEnabled {
-			removeCronJob(j)
-		}
-		err = db.Job.DeleteOneID(jobIDInt).Exec(c.Request().Context())
+		// Also removes the job's schedule and inbound webhooks
+		err = deleteJob(c.Request().Context(), db, j)
 		if err != nil {
 			slog.Error("error deleting job", "error", err)
 			return renderErrorPage(c, "Error deleting job", http.StatusInternalServerError)

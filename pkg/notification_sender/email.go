@@ -8,7 +8,9 @@ import (
 	"gopkg.in/gomail.v2"
 )
 
-func SendEmailNotification(input NewNotificationInput, config ent.SMTPConfig, toAddresses []string, serverURL string, brand string) error {
+// SendEmailNotification emails a job status update. The SMTP server's certificate is
+// verified unless skipTLSVerify is set.
+func SendEmailNotification(input NewNotificationInput, config ent.SMTPConfig, toAddresses []string, serverURL string, brand string, skipTLSVerify bool) error {
 	// Configure hermes by setting a theme and your product info
 	status := fmt.Sprintf("%v", input.JobStatus)
 	h := hermes.Hermes{
@@ -63,11 +65,11 @@ func SendEmailNotification(input NewNotificationInput, config ent.SMTPConfig, to
 		return err
 	}
 	d := gomail.NewDialer(config.SMTPServer, config.SMTPPort, config.SMTPUsername, config.SMTPPassword)
-	d.TLSConfig = &tls.Config{InsecureSkipVerify: true}
+	d.TLSConfig = &tls.Config{ServerName: config.SMTPServer, InsecureSkipVerify: skipTLSVerify}
 	m := gomail.NewMessage()
 	m.SetHeader("From", config.SMTPSender)
 	m.SetHeader("To", toAddresses...)
-	m.SetHeader("Subject", fmt.Sprintf("%v : %v in %v", input.JobStatus, input.JobStatus, input.ProjectName))
+	m.SetHeader("Subject", fmt.Sprintf("%v : %v in %v", input.JobStatus, input.JobName, input.ProjectName))
 	m.SetBody("text/html", emailBody)
 	err = d.DialAndSend(m)
 	return err

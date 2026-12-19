@@ -107,6 +107,7 @@ func sendNotification(db *ent.Client, notificationChannelItem *ent.NotificationC
 			notificationChannelItem.Config.ToAddresses,
 			c.ServerURL,
 			c.BrandName,
+			c.SMTPSkipTLSVerify,
 		)
 		if sendErr != nil {
 			metricTrackFailedNotification()

@@ -1,11 +1,11 @@
 package pkg
 
 import (
-	"fmt"
 	"github.com/labstack/echo/v4"
 	"github.com/lbrictson/janus/ent"
 	"log/slog"
 	"net/http"
+	"strings"
 )
 
 func renderAdminPage(db *ent.Client, config *Config) echo.HandlerFunc {
@@ -39,7 +39,10 @@ func formAdminDataRetention(db *ent.Client) echo.HandlerFunc {
 			slog.Error("failed to bind form", "error", err)
 			return renderErrorPage(c, "Failed to bind form", http.StatusBadRequest)
 		}
-		fmt.Println(form.JobHistoryDays)
+		// Anything below one day would have the cleaner delete every run
+		if form.JobHistoryDays < 1 {
+			return renderErrorPage(c, "Run history must be kept for at least 1 day", http.StatusBadRequest)
+		}
 		data.DaysToKeep = form.JobHistoryDays
 		if err := updateDataConfig(c.Request().Context(), db, data); err != nil {
 			slog.Error("failed to update data config", "error", err)
@@ -89,6 +92,13 @@ func formJobSettings(db *ent.Client) echo.HandlerFunc {
 			slog.Error("failed to bind form", "error", err)
 			return renderErrorPage(c, "Failed to bind form", http.StatusBadRequest)
 		}
+		if form.MaxJobDuration < 1 {
+			return renderErrorPage(c, "Default timeout must be at least 1 second", http.StatusBadRequest)
+		}
+		// With a limit below one no job could ever start
+		if form.MaxConcurrent < 1 {
+			return renderErrorPage(c, "Max concurrent jobs must be at least 1", http.StatusBadRequest)
+		}
 		jobConfig.DefaultTimeoutSeconds = form.MaxJobDuration
 		jobConfig.MaxConcurrentJobs = form.MaxConcurrent
 		if err := updateJobConfig(c.Request().Context(), db, jobConfig); err != nil {
@@ -113,6 +123,7 @@ func formAdminSecuritySettings(db *ent.Client, config *Config) echo.HandlerFunc 
 			SSOTokenURL          string `form:"sso_token_url"`
 			SSOUserInfoURL       string `form:"sso_userinfo_url"`
 			EntraTenantID        string `form:"entra_tenant_id"`
+			GoogleAllowedDomains string `form:"google_allowed_domains"`
 		}
 		var form Form
 		if err := c.Bind(&form); err != nil {
@@ -137,11 +148,14 @@ func formAdminSecuritySettings(db *ent.Client, config *Config) echo.HandlerFunc 
 		sec.DisablePasswordLogin = disablePasswordLogin
 		sec.EnableSSO = enableSSO
 		sec.EntraTenantID = form.EntraTenantID
+		sec.GoogleAllowedDomains = strings.Join(parseAllowedDomains(form.GoogleAllowedDomains), ",")
 		if err := updateAuthConfig(c.Request().Context(), db, sec); err != nil {
 			slog.Error("failed to update auth config", "error", err)
 			return renderErrorPage(c, "Failed to update auth config", http.StatusInternalServerError)
 		}
-		wireSSOConnection(db, config)
+		if err := wireSSOConnection(db, config); err != nil {
+			slog.Error("failed to apply SSO settings", "error", err)
+		}
 		return c.Redirect(http.StatusSeeOther, "/admin")
 	}
 }

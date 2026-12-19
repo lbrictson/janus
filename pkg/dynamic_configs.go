@@ -60,7 +60,6 @@ func getDataConfig(ctx context.Context, db *ent.Client) (*ent.DataConfig, error)
 }
 
 func updateDataConfig(ctx context.Context, db *ent.Client, newConfig *ent.DataConfig) error {
-	fmt.Println(newConfig.DaysToKeep)
 	updateConfig, err := db.DataConfig.UpdateOne(newConfig).
 		SetDaysToKeep(newConfig.DaysToKeep).Save(ctx)
 	if err != nil {

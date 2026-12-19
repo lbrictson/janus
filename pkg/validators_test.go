@@ -362,14 +362,13 @@ func TestIsJobOrSecretNameValid(t *testing.T) {
 }
 
 func TestIsJobOrSecretNameValid_EmptyString(t *testing.T) {
-	// Special test for empty string - this will panic due to index out of bounds
-	defer func() {
-		if r := recover(); r == nil {
-			t.Errorf("isJobOrSecretNameValid(\"\") did not panic as expected")
-		}
-	}()
-
-	_ = isJobOrSecretNameValid("")
+	err := isJobOrSecretNameValid("")
+	if err == nil {
+		t.Fatal("isJobOrSecretNameValid(\"\") = nil, want error")
+	}
+	if err.Error() != "Name is required" {
+		t.Errorf("isJobOrSecretNameValid(\"\") error = %q, want %q", err.Error(), "Name is required")
+	}
 }
 
 func TestIsJobOrSecretNameValid_Benchmarks(t *testing.T) {

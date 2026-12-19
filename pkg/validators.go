@@ -7,6 +7,9 @@ import (
 )
 
 func isJobOrSecretNameValid(name string) error {
+	if name == "" {
+		return fmt.Errorf("Name is required")
+	}
 	if len(name) > 255 {
 		return fmt.Errorf("Name is too long, must be less than 255 characters")
 	}

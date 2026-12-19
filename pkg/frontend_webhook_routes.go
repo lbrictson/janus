@@ -2,6 +2,7 @@ package pkg
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -36,14 +37,30 @@ func renderWebooksView(db *ent.Client, config *Config) echo.HandlerFunc {
 		}
 		feWebhooks := make([]FEWebhook, len(webhooks))
 		for i, w := range webhooks {
+			apiKey := ""
+			if w.APIKey != nil {
+				apiKey = *w.APIKey
+			}
+			// A webhook whose job is gone is still listed so it can be deleted
+			if w.Edges.Job == nil {
+				feWebhooks[i] = FEWebhook{
+					ID:                w.ID,
+					Key:               w.Key,
+					CreatedBy:         w.CreatedBy,
+					URL:               fmt.Sprintf("%v/inbound-webhook/%v", config.ServerURL, w.Key),
+					CreatedAtFriendly: w.CreatedAt.Format("2006-01-02 15:04:05"),
+					JobLink:           "#",
+					JobName:           "Deleted job",
+					ProjectName:       "no longer exists",
+					RequireAPIKey:     w.RequireAPIKey,
+					APIKey:            apiKey,
+				}
+				continue
+			}
 			j, err := db.Job.Query().WithProject().Where(job.ID(w.Edges.Job.ID)).Only(c.Request().Context())
 			if err != nil {
 				slog.Error("failed to get job from database", "error", err)
 				return renderErrorPage(c, "Error getting job from database", http.StatusInternalServerError)
-			}
-			apiKey := ""
-			if w.APIKey != nil {
-				apiKey = *w.APIKey
 			}
 			feWebhooks[i] = FEWebhook{
 				ID:                w.ID,
@@ -155,6 +172,10 @@ func hookDeleteWebhook(db *ent.Client) echo.HandlerFunc {
 	}
 }
 
+// maxWebhookPayloadBytes caps the request body a webhook accepts. The payload is handed to the
+// job as an environment variable, and Linux refuses to start a process with one larger than 128KB.
+const maxWebhookPayloadBytes = 100 * 1024
+
 func handleIncomingJobWebhookTrigger(db *ent.Client, config *Config) echo.HandlerFunc {
 	return func(c echo.Context) error {
 		key := c.Param("key")
@@ -177,6 +198,10 @@ func handleIncomingJobWebhookTrigger(db *ent.Client, config *Config) echo.Handle
 			}
 		}
 
+		if webhook.Edges.Job == nil {
+			slog.Warn("webhook request for a job that no longer exists", "webhook_id", webhook.ID)
+			return c.String(http.StatusNotFound, "the job for this webhook no longer exists")
+		}
 		j, err := db.Job.Query().WithProject().Where(job.ID(webhook.Edges.Job.ID)).Only(c.Request().Context())
 		if err != nil {
 			slog.Error("failed to get job from database", "error", err)
@@ -202,8 +227,12 @@ func handleIncomingJobWebhookTrigger(db *ent.Client, config *Config) echo.Handle
 		var argValues []JobRuntimeArg
 		if c.Request().Method == "POST" {
 			// Get the body of the request
-			body, err := io.ReadAll(c.Request().Body)
+			body, err := io.ReadAll(http.MaxBytesReader(c.Response(), c.Request().Body, maxWebhookPayloadBytes))
 			if err != nil {
+				var tooLarge *http.MaxBytesError
+				if errors.As(err, &tooLarge) {
+					return c.String(http.StatusRequestEntityTooLarge, fmt.Sprintf("webhook payload is larger than the %d byte limit", maxWebhookPayloadBytes))
+				}
 				slog.Error("failed to read body of request", "error", err)
 				return c.String(500, "error reading body of request")
 			}
@@ -219,8 +248,9 @@ func handleIncomingJobWebhookTrigger(db *ent.Client, config *Config) echo.Handle
 				doesItHaveAnArgumentWithoutAdefaultValue = true
 			} else {
 				argValues = append(argValues, JobRuntimeArg{
-					Name:  arg.Name,
-					Value: arg.DefaultValue,
+					Name:      arg.Name,
+					Value:     arg.DefaultValue,
+					Sensitive: arg.Sensitive,
 				})
 			}
 		}

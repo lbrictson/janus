@@ -27,14 +27,13 @@ func SendDiscordNotification(input NewNotificationInput, webhookURL string) erro
 		return err
 	}
 	req.Header.Set("Content-Type", "application/json")
-	client := &http.Client{}
-	resp, err := client.Do(req)
+	resp, err := httpClient.Do(req)
 	if err != nil {
 		return err
 	}
+	defer resp.Body.Close()
 	if resp.StatusCode != 204 {
 		return fmt.Errorf("unexpected status code: %v", resp.StatusCode)
 	}
-	defer resp.Body.Close()
 	return nil
 }

@@ -23,6 +23,7 @@ Admin configs are managed at: `http://<janus-host>/admin` and requires the globa
 | SSO Client ID          | Client ID from your identity provider                                     |
 | SSO Client Secret      | Client secrets from your identity provider                                |
 | Entra Tenant ID        | Only needed for entra, your azure tenant ID                               |
+| Allowed Google Domains | Only for google, comma-separated email domains allowed to sign in (empty allows any Google account) |
 | Discovery URL          | Only neede for generic OIDC, discovery URL                                |
 
 ## SMTP

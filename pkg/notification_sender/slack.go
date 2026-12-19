@@ -64,7 +64,7 @@ func SendSlackNotification(input NewNotificationInput, webhookURL string) error 
 	}
 
 	// Send the payload to Slack
-	resp, err := http.Post(webhookURL, "application/json", bytes.NewBuffer(b))
+	resp, err := httpClient.Post(webhookURL, "application/json", bytes.NewBuffer(b))
 	if err != nil {
 		return err
 	}

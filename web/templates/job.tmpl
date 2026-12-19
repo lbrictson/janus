@@ -193,8 +193,9 @@
                            placeholder="value1,value2,value3">
                 </div>
                 <div class="form-check">
-                    <input type="checkbox" class="form-check-input" name="arg_sensitive[]"
-                           value="${argumentCount}">
+                    <input type="hidden" name="arg_sensitive[]" value="false">
+                    <input type="checkbox" class="form-check-input"
+                           onchange="this.previousElementSibling.value = this.checked ? 'true' : 'false'">
                     <label class="form-check-label">Sensitive (hide in logs)</label>
                 </div>
             </div>
@@ -412,6 +413,11 @@
             argumentDiv.className = 'card mb-3';
             const argType = existingArg ? (existingArg.Type || existingArg.type || 'string') : 'string';
             const inputType = getInputType(argType);
+            const isSensitive = !!(existingArg && (existingArg.Sensitive || existingArg.sensitive));
+            // Saved values go into the markup below, so they must be escaped first
+            const argName = escapeHTML(existingArg ? (existingArg.Name || existingArg.name) : '');
+            const argDefault = escapeHTML(existingArg ? (existingArg.DefaultValue || existingArg.default_value) : '');
+            const argAllowed = escapeHTML(existingArg ? (existingArg.AllowedValues || existingArg.allowed_values || []).join(',') : '');
             argumentDiv.innerHTML = `
         <div class="card-body">
             <div class="d-flex justify-content-between align-items-center mb-3">
@@ -422,7 +428,7 @@
             <div class="mb-3">
                 <label class="form-label">Name</label>
                 <input type="text" class="form-control" name="arg_names[]" required
-                       value="${existingArg ? (existingArg.Name || existingArg.name) : ''}">
+                       value="${argName}">
             </div>
             <div class="mb-3">
                 <label class="form-label">Type</label>
@@ -436,24 +442,34 @@
             <div class="mb-3">
                 <label class="form-label">Default Value</label>
                 <input type="${inputType}" class="form-control default-value-input" name="arg_defaults[]"
-                       value="${existingArg ? (existingArg.DefaultValue || existingArg.default_value) : ''}"
+                       value="${argDefault}"
                        ${argType === 'number' ? 'step="any"' : ''}>
             </div>
             <div class="mb-3">
                 <label class="form-label">Allowed Values (comma-separated, leave empty for any)</label>
                 <input type="text" class="form-control" name="arg_allowed_values[]"
                        placeholder="value1,value2,value3"
-                       value="${existingArg ? (existingArg.AllowedValues || existingArg.allowed_values || []).join(',') : ''}">
+                       value="${argAllowed}">
             </div>
             <div class="form-check">
-                <input type="checkbox" class="form-check-input" name="arg_sensitive[]"
-                       value="${argumentCount}" ${existingArg && (existingArg.Sensitive || existingArg.sensitive) ? 'checked' : ''}>
+                <input type="hidden" name="arg_sensitive[]" value="${isSensitive ? 'true' : 'false'}">
+                <input type="checkbox" class="form-check-input" ${isSensitive ? 'checked' : ''}
+                       onchange="this.previousElementSibling.value = this.checked ? 'true' : 'false'">
                 <label class="form-check-label">Sensitive (hide in logs)</label>
             </div>
         </div>
     `;
             container.appendChild(argumentDiv);
             argumentCount++;
+        }
+
+        function escapeHTML(value) {
+            return String(value == null ? '' : value)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
         }
 
         function getInputType(argType) {

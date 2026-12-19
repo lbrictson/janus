@@ -22,6 +22,8 @@ type Config struct {
 	MetricsPort     int    `envconfig:"JANUS_METRICS_PORT" default:"8081"`
 	SessionName     string `envconfig:"JANUS_SESSION_NAME" default:"janus"`
 	BrandName       string `envconfig:"JANUS_BRAND_NAME" default:"Janus"`
+	// SMTPSkipTLSVerify turns off certificate checks for the SMTP server, for servers with a self-signed certificate
+	SMTPSkipTLSVerify bool `envconfig:"JANUS_SMTP_SKIP_TLS_VERIFY" default:"false"`
 }
 
 func LoadConfig() (*Config, error) {

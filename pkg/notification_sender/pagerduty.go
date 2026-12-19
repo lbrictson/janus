@@ -42,7 +42,7 @@ func SendPagerdutyNotification(input NewNotificationInput, config *ent.Notificat
 	}
 
 	// Send the event to PagerDuty
-	resp, err := http.Post(
+	resp, err := httpClient.Post(
 		"https://events.pagerduty.com/v2/enqueue",
 		"application/json",
 		bytes.NewBuffer(eventJSON),

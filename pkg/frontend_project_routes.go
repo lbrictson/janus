@@ -93,7 +93,7 @@ func renderProjectViewPage(db *ent.Client) echo.HandlerFunc {
 		if userPermissions[projIDInt] == "Edit" {
 			canEdit = true
 		}
-		j, err := db.Job.Query().WithProject().WithHistory().Where(job.HasProjectWith(project.IDEQ(projIDInt))).Order(ent.Asc(job.FieldName)).All(c.Request().Context())
+		j, err := db.Job.Query().WithProject().Where(job.HasProjectWith(project.IDEQ(projIDInt))).Order(ent.Asc(job.FieldName)).All(c.Request().Context())
 		if err != nil {
 			slog.Error("error getting jobs for project", "error", err)
 			return renderErrorPage(c, "Error getting jobs for project", http.StatusInternalServerError)
@@ -129,7 +129,8 @@ func hookDeleteProject(db *ent.Client) echo.HandlerFunc {
 			slog.Error("error parsing project ID", "error", err)
 			return renderErrorPage(c, "Error parsing project ID", http.StatusBadRequest)
 		}
-		err = db.Project.DeleteOneID(projIDInt).Exec(c.Request().Context())
+		// Also removes the schedules, webhooks and secrets that belong to the project
+		err = deleteProject(c.Request().Context(), db, projIDInt)
 		if err != nil {
 			slog.Error("error deleting project", "error", err)
 			return renderErrorPage(c, "Error deleting project", http.StatusInternalServerError)

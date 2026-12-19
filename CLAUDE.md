@@ -106,6 +106,7 @@ Key configuration is done through environment variables (all prefixed with `JANU
 - `JANUS_URL` - Server base URL for callbacks (default: http://localhost:8080)
 - `JANUS_DEVELOPMENT_MODE` - Enable development features (default: false)
 - `JANUS_METRICS_PORT` - Prometheus metrics port (default: 8081)
+- `JANUS_SMTP_SKIP_TLS_VERIFY` - Skip certificate checks for the SMTP server, for self-signed certificates (default: false)
 
 ## Project Structure
 

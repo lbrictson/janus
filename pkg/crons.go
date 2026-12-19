@@ -26,8 +26,18 @@ func cronJobWrapper(db *ent.Client, j ent.Job) func() {
 	return func() {
 		// Get the job to make sure it hasn't been deleted
 		freshJob, err := db.Job.Query().WithProject().Where(job.IDEQ(j.ID)).Only(context.Background())
+		if ent.IsNotFound(err) {
+			slog.Warn("scheduled job no longer exists, removing its schedule", "job_id", j.ID)
+			removeCronJob(&j)
+			return
+		}
 		if err != nil {
 			slog.Error("failed to get job to run as cron, that is unexpected", "error", err)
+			return
+		}
+		if !freshJob.ScheduleEnabled {
+			slog.Warn("scheduled job has its schedule disabled, removing its schedule", "job_id", j.ID)
+			removeCronJob(&j)
 			return
 		}
 		historyItem, err := db.JobHistory.Create().SetJob(freshJob).
@@ -67,6 +77,7 @@ func cronJobWrapper(db *ent.Client, j ent.Job) func() {
 
 func addCronJob(db *ent.Client, j *ent.Job) {
 	cronJobMapLock.Lock()
+	defer cronJobMapLock.Unlock()
 	// See if the job is already in the map
 	entryID, ok := cronJobs[j.ID]
 	if ok {
@@ -86,16 +97,15 @@ func addCronJob(db *ent.Client, j *ent.Job) {
 	//
 	//}
 	cronJobs[j.ID] = entry
-	cronJobMapLock.Unlock()
 	slog.Info("added cron job", "job_id", j.ID)
 }
 
 func removeCronJob(j *ent.Job) {
 	cronJobMapLock.Lock()
+	defer cronJobMapLock.Unlock()
 	entryID, ok := cronJobs[j.ID]
 	if ok {
 		cronService.Remove(entryID)
 		delete(cronJobs, j.ID)
 	}
-	cronJobMapLock.Unlock()
 }
