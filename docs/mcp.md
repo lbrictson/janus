@@ -47,6 +47,7 @@ claude mcp add --transport http janus https://your-janus-instance/mcp --header "
 | `list_runs`     | Lists a job's recent runs                                                  | Members of the project |
 | `cancel_run`    | Stops a run in progress                                                    | Members of the project |
 | `create_job`    | Creates a job: script, arguments, timeout and schedule                     | Editors of the project |
+| `update_job`    | Changes a job.  Only what the assistant names is changed                   | Editors of the project |
 | `delete_job`    | Deletes a job with its run history, versions, schedule and webhooks        | Editors of the project |
 
 Things to know:
@@ -55,7 +56,12 @@ Things to know:
 - A long output is cut to its last 100,000 characters, the run's page in the web UI has all of it.
 - A job that [needs a file](understanding-jobs/advanced-settings.md) cannot be run by an assistant.  Use the web UI or the
   [REST API](api.md#jobs-that-need-a-file).
-- Jobs are created without notifications.  Add them from the job's edit page.
+- Jobs are created without notifications.  Add them from the job's edit page.  Changing a job leaves its notifications
+  and its file setting as they are.
+- Every change to a job is kept as a [version](understanding-jobs/versioning.md), with your name on it, that you can
+  restore from the web UI.
+- The hidden default of a sensitive argument is never shown to an assistant, and stays as it is when the assistant
+  changes the job's other arguments.
 - Secrets, webhooks, users and project settings are not available to assistants.
 
 Deleting a job cannot be undone.  Assistants are told to check with you first, and most will ask you to approve the

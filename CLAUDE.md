@@ -21,7 +21,7 @@ Janus is a Job (script) runner web application designed for non-technical users 
 - **Route Handlers**: `pkg/frontend_*_routes.go` files contain all HTTP handlers
 - **Job Execution**: `pkg/job_runner.go` - Handles script execution, output capture and cancelling a run in progress (`cancelRun`)
 - **Starting Runs**: `pkg/runs.go` - `startRun` is the one place a person's run is started (web form and API); `resolveRunArguments` validates argument values on the server
-- **Creating Jobs**: `pkg/jobs.go` - `createJob` is the one place a job is created (web form and MCP); `normalizeJobArgument` checks an argument
+- **Creating Jobs**: `pkg/jobs.go` - `createJob` is the one place a job is created and `updateJob` the one place it is edited (web form and MCP; restoring a version is separate, in `frontend_version_routes.go`); `normalizeJobArgument` checks an argument
 - **MCP Server**: `pkg/mcp_server.go` serves `/mcp` (streamable HTTP, stateless, official Go SDK) and authenticates each request with an OAuth access token or an API key; the tools are in `pkg/mcp_tools.go`. Tools get the caller as an `mcpCaller`, check project permissions themselves and write audit entries with `t.audit`
 - **OAuth for MCP clients**: `pkg/oauth.go` (clients, PKCE, codes, token rotation, cleanup) and `pkg/oauth_routes.go` (discovery, `/oauth/register`, `/oauth/authorize`, `/oauth/token`, and `registerMCPRoutes`, which puts all of this on the router). Janus is its own authorization server; only hashes of codes and tokens are stored. Documented in `docs/mcp.md`
 - **Audit Log**: `pkg/audit.go` - call `recordAudit` from any handler that changes something (`recordAuditAs` where there is no `echo.Context`); add the action's label to `auditActionLabels` in `pkg/frontend_audit_routes.go`

@@ -41,9 +41,9 @@ func (e *jobInputError) Error() string {
 	return e.message
 }
 
-// errJobVersionNotSaved is returned by createJob, along with the job, when the job was
-// created but its first version could not be recorded
-var errJobVersionNotSaved = errors.New("job was created but its first version could not be saved")
+// errJobVersionNotSaved is returned by createJob and updateJob, along with the job, when
+// the job was saved but the version recording the change could not be
+var errJobVersionNotSaved = errors.New("job was saved but its version could not be recorded")
 
 // defaultJobTimeoutSeconds is the timeout a job gets when none is asked for
 const defaultJobTimeoutSeconds = 3600
@@ -78,6 +78,32 @@ func normalizeJobArgument(arg schema.JobArgument) (schema.JobArgument, error) {
 	return arg, nil
 }
 
+// checkJobSchedule checks the schedule of a job that is about to be saved and returns when
+// it will next run. A job that is not scheduled gets the current time.
+func checkJobSchedule(spec jobSpec) (time.Time, error) {
+	// The time zone is checked even while the schedule is off, so a bad one is never saved
+	if err := validateScheduleTimezone(spec.ScheduleTimezone); err != nil {
+		return time.Time{}, &jobInputError{"Error in schedule time zone: " + err.Error()}
+	}
+	if !spec.ScheduleEnabled {
+		return time.Now(), nil
+	}
+	for _, arg := range spec.Arguments {
+		if arg.DefaultValue == "" {
+			return time.Time{}, &jobInputError{"All arguments must have a default value when scheduling is enabled"}
+		}
+	}
+	if spec.CronSchedule == "" {
+		return time.Time{}, &jobInputError{"Cron schedule is required when schedule is enabled"}
+	}
+	schedule, err := parseJobSchedule(spec.CronSchedule, spec.ScheduleTimezone)
+	if err != nil {
+		slog.Error("error parsing cron schedule", "error", err)
+		return time.Time{}, &jobInputError{"Error parsing cron schedule " + err.Error()}
+	}
+	return schedule.Next(time.Now()), nil
+}
+
 // createJob is the one place a job is created: it checks the schedule, saves the job with
 // its first version and starts its schedule. The arguments must already have been through
 // normalizeJobArgument, and the caller has to have checked that the person may edit the
@@ -89,26 +115,9 @@ func createJob(ctx context.Context, db *ent.Client, p *ent.Project, spec jobSpec
 	if spec.TimeoutSeconds == 0 {
 		spec.TimeoutSeconds = defaultJobTimeoutSeconds
 	}
-	// The time zone is checked even while the schedule is off, so a bad one is never saved
-	if err := validateScheduleTimezone(spec.ScheduleTimezone); err != nil {
-		return nil, &jobInputError{"Error in schedule time zone: " + err.Error()}
-	}
-	nextRun := time.Now()
-	if spec.ScheduleEnabled {
-		for _, arg := range spec.Arguments {
-			if arg.DefaultValue == "" {
-				return nil, &jobInputError{"All arguments must have a default value when scheduling is enabled"}
-			}
-		}
-		if spec.CronSchedule == "" {
-			return nil, &jobInputError{"Cron schedule is required when schedule is enabled"}
-		}
-		schedule, err := parseJobSchedule(spec.CronSchedule, spec.ScheduleTimezone)
-		if err != nil {
-			slog.Error("error parsing cron schedule", "error", err)
-			return nil, &jobInputError{"Error parsing cron schedule " + err.Error()}
-		}
-		nextRun = schedule.Next(time.Now())
+	nextRun, err := checkJobSchedule(spec)
+	if err != nil {
+		return nil, err
 	}
 	taken, err := db.Job.Query().Where(job.NameEQ(spec.Name), job.HasProjectWith(project.IDEQ(p.ID))).Exist(ctx)
 	if err != nil {
@@ -167,4 +176,98 @@ func createJob(ctx context.Context, db *ent.Client, p *ent.Project, spec jobSpec
 		return j, errJobVersionNotSaved
 	}
 	return j, nil
+}
+
+// updateJob is the one place a job is edited, apart from restoring a version. It replaces everything about the job with
+// spec, so a caller that changes only part of a job starts from jobSpecFromJob. It saves
+// the job, applies its schedule and records a new version. j must have been loaded with
+// its project, and the caller has to have checked that the person may edit that project.
+// A *jobInputError means the request itself was the problem.
+func updateJob(ctx context.Context, db *ent.Client, j *ent.Job, spec jobSpec, authorEmail string) (*ent.Job, error) {
+	if spec.Name == "" {
+		return nil, &jobInputError{"Job name is required"}
+	}
+	if spec.TimeoutSeconds == 0 {
+		spec.TimeoutSeconds = defaultJobTimeoutSeconds
+	}
+	nextRun, err := checkJobSchedule(spec)
+	if err != nil {
+		return nil, err
+	}
+	if spec.Name != j.Name {
+		taken, err := db.Job.Query().Where(job.NameEQ(spec.Name), job.IDNEQ(j.ID), job.HasProjectWith(project.IDEQ(j.Edges.Project.ID))).Exist(ctx)
+		if err != nil {
+			return nil, err
+		}
+		if taken {
+			return nil, &jobInputError{fmt.Sprintf("This project already has a job named %s", spec.Name)}
+		}
+	}
+	updated, err := db.Job.UpdateOneID(j.ID).
+		SetName(spec.Name).
+		SetDescription(spec.Description).
+		SetTimeoutSeconds(spec.TimeoutSeconds).
+		SetCronSchedule(spec.CronSchedule).
+		SetScheduleEnabled(spec.ScheduleEnabled).
+		SetScheduleTimezone(spec.ScheduleTimezone).
+		SetAllowConcurrentRuns(spec.AllowConcurrentRuns).
+		SetArguments(spec.Arguments).
+		SetRequiresFileUpload(spec.RequiresFileUpload).
+		SetNotifyOnStartChannelIds(spec.NotifyOnStartChannelIDs).
+		SetNotifyOnSuccessChannelIds(spec.NotifyOnSuccessChannelIDs).
+		SetNotifyOnFailureChannelIds(spec.NotifyOnFailureChannelIDs).
+		SetScript(spec.Script).
+		SetLastEditTime(time.Now()).
+		SetNextCronRunTime(nextRun).
+		Save(ctx)
+	if err != nil {
+		slog.Error("error updating job", "error", err)
+		return nil, err
+	}
+	updated.Edges.Project = j.Edges.Project
+	// Schedule with the saved job so a changed schedule takes effect, and stop a schedule that was turned off
+	if spec.ScheduleEnabled {
+		addCronJob(db, updated)
+	} else {
+		removeCronJob(updated)
+	}
+	_, err = db.JobVersion.Create().
+		SetJob(updated).
+		SetName(updated.Name).
+		SetDescription(updated.Description).
+		SetCronSchedule(updated.CronSchedule).
+		SetScheduleEnabled(updated.ScheduleEnabled).
+		SetScheduleTimezone(updated.ScheduleTimezone).
+		SetAllowConcurrentRuns(updated.AllowConcurrentRuns).
+		SetArguments(spec.Arguments).
+		SetRequiresFileUpload(updated.RequiresFileUpload).
+		SetScript(updated.Script).
+		SetChangedByEmail(authorEmail).
+		SetCreatedAt(time.Now()).
+		Save(ctx)
+	if err != nil {
+		slog.Error("error creating job version", "error", err)
+		return updated, errJobVersionNotSaved
+	}
+	return updated, nil
+}
+
+// jobSpecFromJob describes a job as it is now, the starting point for changing part of it
+func jobSpecFromJob(j *ent.Job) jobSpec {
+	return jobSpec{
+		Name:                      j.Name,
+		Description:               j.Description,
+		Script:                    j.Script,
+		TimeoutSeconds:            j.TimeoutSeconds,
+		CronSchedule:              j.CronSchedule,
+		ScheduleEnabled:           j.ScheduleEnabled,
+		ScheduleTimezone:          j.ScheduleTimezone,
+		AllowConcurrentRuns:       j.AllowConcurrentRuns,
+		RequiresFileUpload:        j.RequiresFileUpload,
+		Arguments:                 j.Arguments,
+		NotifyOnStartChannelIDs:   j.NotifyOnStartChannelIds,
+		NotifyOnSuccessChannelIDs: j.NotifyOnSuccessChannelIds,
+		NotifyOnFailureChannelIDs: j.NotifyOnFailureChannelIds,
+		CreatedByAPI:              j.CreatedByAPI,
+	}
 }

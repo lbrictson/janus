@@ -14,7 +14,7 @@ import (
 )
 
 // The MCP endpoint lets an AI agent work with Janus as one of its users: find jobs, run
-// them, read what they printed, and create or delete jobs where that user may. It is served
+// them, read what they printed, and create, change or delete jobs where that user may. It is served
 // at /mcp over streamable HTTP. A request acts as the user whose OAuth access token or API
 // key it carries, and every tool applies the same project permissions as the web UI.
 // The tools themselves are in mcp_tools.go.
@@ -139,7 +139,8 @@ const mcpInstructions = `Janus runs jobs: scripts that people have written, grou
 	`run_job starts a run and waits a short while for it to finish. If the run is still going, call get_run with its id to follow it. ` +
 	`A run's output is whatever the script printed. ` +
 	`You act as the signed in user and can only see the projects they are a member of. ` +
-	`Creating and deleting jobs needs the edit permission on the project, which list_projects reports as can_edit. ` +
+	`Creating, changing and deleting jobs needs the edit permission on the project, which list_projects reports as can_edit. ` +
+	`update_job changes only the fields you give it, and every change is kept as a version. ` +
 	`Deleting a job also deletes its run history and cannot be undone, so confirm with the user first.`
 
 func newMCPServer(db *ent.Client, config Config, caller mcpCaller, schemas *mcp.SchemaCache) *mcp.Server {

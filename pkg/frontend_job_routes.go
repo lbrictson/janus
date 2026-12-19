@@ -11,7 +11,6 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
-	"time"
 
 	"github.com/dustin/go-humanize"
 	"github.com/labstack/echo/v4"
@@ -341,39 +340,12 @@ func formEditJob(db *ent.Client) echo.HandlerFunc {
 			slog.Error("error binding form data", "error", err)
 			return renderErrorPage(c, "Invalid form data", http.StatusBadRequest)
 		}
-		// Default timeout if not set
-		if form.TimeoutSeconds == 0 {
-			form.TimeoutSeconds = 3600 // Default 1 hour
-		}
 		scheduleEnabled := c.FormValue("schedule_enabled") == "on"
 		allowConcurrentRuns := c.FormValue("allow_concurrent_runs") == "on"
 		requiresFileUpload := c.FormValue("requires_file_upload") == "on"
-		needToScheduleCron := false
-		arguments, doesJobHaveArgumentWithoutDefaultValue, err := parseJobArgumentsForm(c.Request().Form)
+		arguments, _, err := parseJobArgumentsForm(c.Request().Form)
 		if err != nil {
 			return renderErrorPage(c, err.Error(), http.StatusBadRequest)
-		}
-		// The time zone is checked even while the schedule is off, so a bad one is never saved
-		scheduleTimezone := strings.TrimSpace(c.FormValue("schedule_timezone"))
-		if err := validateScheduleTimezone(scheduleTimezone); err != nil {
-			return renderErrorPage(c, "Error in schedule time zone: "+err.Error(), http.StatusBadRequest)
-		}
-		cronNextRunTime := time.Now()
-		if scheduleEnabled {
-			if doesJobHaveArgumentWithoutDefaultValue {
-				return renderErrorPage(c, "All arguments must have a default value when scheduling is enabled", http.StatusBadRequest)
-			}
-			if form.CronSchedule != "" {
-				n, cronParseError := parseJobSchedule(form.CronSchedule, scheduleTimezone)
-				if cronParseError != nil {
-					slog.Error("error parsing cron schedule", "error", cronParseError)
-					return renderErrorPage(c, "Error parsing cron schedule "+cronParseError.Error(), http.StatusBadRequest)
-				}
-				cronNextRunTime = n.Next(time.Now())
-			} else {
-				return renderErrorPage(c, "Cron schedule is required when schedule is enabled", http.StatusBadRequest)
-			}
-			needToScheduleCron = true
 		}
 		var startChannels []int
 		var successChannels []int
@@ -404,52 +376,33 @@ func formEditJob(db *ent.Client) echo.HandlerFunc {
 				failureChannels = append(failureChannels, channelID)
 			}
 		}
-		updatedJob, err := db.Job.UpdateOneID(jobIDInt).
-			SetName(form.Name).
-			SetDescription(form.Description).
-			SetTimeoutSeconds(form.TimeoutSeconds).
-			SetCronSchedule(form.CronSchedule).
-			SetScheduleEnabled(scheduleEnabled).
-			SetScheduleTimezone(scheduleTimezone).
-			SetAllowConcurrentRuns(allowConcurrentRuns).
-			SetArguments(arguments).
-			SetRequiresFileUpload(requiresFileUpload).
-			SetNotifyOnStartChannelIds(startChannels).
-			SetNotifyOnSuccessChannelIds(successChannels).
-			SetNotifyOnFailureChannelIds(failureChannels).
-			SetScript(form.Script).
-			SetLastEditTime(time.Now()).
-			SetNextCronRunTime(cronNextRunTime).
-			Save(c.Request().Context())
-		if err != nil {
-			slog.Error("error updating job", "error", err)
-			return renderErrorPage(c, "Error updating job", http.StatusInternalServerError)
+		updatedJob, err := updateJob(c.Request().Context(), db, j, jobSpec{
+			Name:                      form.Name,
+			Description:               form.Description,
+			Script:                    form.Script,
+			TimeoutSeconds:            form.TimeoutSeconds,
+			CronSchedule:              form.CronSchedule,
+			ScheduleEnabled:           scheduleEnabled,
+			ScheduleTimezone:          strings.TrimSpace(c.FormValue("schedule_timezone")),
+			AllowConcurrentRuns:       allowConcurrentRuns,
+			RequiresFileUpload:        requiresFileUpload,
+			Arguments:                 arguments,
+			NotifyOnStartChannelIDs:   startChannels,
+			NotifyOnSuccessChannelIDs: successChannels,
+			NotifyOnFailureChannelIDs: failureChannels,
+		}, self.Email)
+		var inputErr *jobInputError
+		if errors.As(err, &inputErr) {
+			return renderErrorPage(c, inputErr.Error(), http.StatusBadRequest)
 		}
-		// Schedule with the saved job so a changed schedule takes effect, and stop a schedule that was turned off
-		if needToScheduleCron {
-			addCronJob(db, updatedJob)
-		} else {
-			removeCronJob(updatedJob)
+		if updatedJob != nil {
+			recordAudit(c, db, auditEntry{Action: "job.edit", TargetType: "job", TargetID: updatedJob.ID, TargetName: updatedJob.Name, Project: j.Edges.Project, Details: describeJobEdit(j, updatedJob)})
 		}
-		recordAudit(c, db, auditEntry{Action: "job.edit", TargetType: "job", TargetID: updatedJob.ID, TargetName: updatedJob.Name, Project: j.Edges.Project, Details: describeJobEdit(j, updatedJob)})
-		// Create the version
-		_, err = db.JobVersion.Create().
-			SetJob(j).
-			SetName(form.Name).
-			SetDescription(form.Description).
-			SetCronSchedule(form.CronSchedule).
-			SetScheduleEnabled(scheduleEnabled).
-			SetScheduleTimezone(scheduleTimezone).
-			SetAllowConcurrentRuns(allowConcurrentRuns).
-			SetArguments(arguments).
-			SetRequiresFileUpload(requiresFileUpload).
-			SetScript(form.Script).
-			SetChangedByEmail(self.Email).
-			SetCreatedAt(time.Now()).
-			Save(c.Request().Context())
-		if err != nil {
-			slog.Error("error creating job version", "error", err)
+		if errors.Is(err, errJobVersionNotSaved) {
 			return renderErrorPage(c, "Error creating job version", http.StatusInternalServerError)
+		}
+		if err != nil {
+			return renderErrorPage(c, "Error updating job", http.StatusInternalServerError)
 		}
 		return c.Redirect(http.StatusSeeOther, fmt.Sprintf("/projects/%d", j.Edges.Project.ID))
 	}

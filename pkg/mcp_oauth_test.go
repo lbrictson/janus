@@ -865,13 +865,13 @@ func TestMCPToolsFollowProjectPermissions(t *testing.T) {
 			t.Errorf("tool %s has no description or input schema", tool.Name)
 		}
 	}
-	for _, want := range []string{"list_projects", "list_jobs", "get_job", "run_job", "get_run", "list_runs", "cancel_run", "create_job", "delete_job"} {
+	for _, want := range []string{"list_projects", "list_jobs", "get_job", "run_job", "get_run", "list_runs", "cancel_run", "create_job", "update_job", "delete_job"} {
 		if !got[want] {
 			t.Errorf("tool %s is missing", want)
 		}
 	}
-	if len(got) != 9 {
-		t.Errorf("%d tools, want 9: %v", len(got), got)
+	if len(got) != 10 {
+		t.Errorf("%d tools, want 10: %v", len(got), got)
 	}
 
 	// A member sees and runs jobs, and reads nothing of the script
@@ -913,6 +913,9 @@ func TestMCPToolsFollowProjectPermissions(t *testing.T) {
 	if msg := callTool(t, asMember, "create_job", create, nil); !strings.Contains(msg, "permission") {
 		t.Errorf("create as a member without edit: %q, want a permission error", msg)
 	}
+	if msg := callTool(t, asMember, "update_job", map[string]any{"job_id": j.ID, "description": "changed"}, nil); !strings.Contains(msg, "permission") {
+		t.Errorf("update as a member without edit: %q, want a permission error", msg)
+	}
 	if msg := callTool(t, asMember, "delete_job", map[string]any{"job_id": j.ID}, nil); !strings.Contains(msg, "permission") {
 		t.Errorf("delete as a member without edit: %q, want a permission error", msg)
 	}
@@ -931,6 +934,7 @@ func TestMCPToolsFollowProjectPermissions(t *testing.T) {
 		"get_run":    {"run_id": run.ID},
 		"cancel_run": {"run_id": run.ID},
 		"create_job": create,
+		"update_job": {"job_id": j.ID, "description": "changed"},
 		"delete_job": {"job_id": j.ID},
 	} {
 		if msg := callTool(t, asOutsider, tool, args, nil); !strings.Contains(msg, "not found") {
@@ -1026,6 +1030,124 @@ func TestMCPToolsFollowProjectPermissions(t *testing.T) {
 			}
 		}
 	}
+}
+
+func TestMCPUpdateJobChangesOnlyWhatIsGiven(t *testing.T) {
+	env := newMCPTestEnv(t, "mcpupdate")
+	ctx := context.Background()
+	j := createTestJob(t, env.db, "report")
+	env.db.Job.UpdateOne(j).
+		SetDescription("Original description").
+		SetScript("#!/bin/bash\necho \"v1 $JANUS_ARG_TARGET\"\n").
+		SetTimeoutSeconds(300).
+		SetArguments([]schema.JobArgument{
+			{Name: "TARGET", Type: "string", DefaultValue: "staging"},
+			{Name: "TOKEN", Type: "string", DefaultValue: "hidden-default", Sensitive: true},
+		}).
+		SetNotifyOnFailureChannelIds([]int{7}).
+		SetRequiresFileUpload(false).
+		ExecX(ctx)
+	other := env.db.Job.Create().SetName("taken").SetScript("#!/bin/bash\n").SetLastEditTime(time.Now()).SetLastRunTime(time.Now()).SetNextCronRunTime(time.Now()).SetProject(j.Edges.Project).SaveX(ctx)
+	editor := createTestUser(t, env.db, "editor@example.com", j.Edges.Project, "Edit")
+	session := env.mcpAs(editor)
+	stored := func() *ent.Job {
+		return env.db.Job.Query().Where(job.IDEQ(j.ID)).WithVersions().OnlyX(ctx)
+	}
+
+	// One field: the rest of the job is untouched, and the change is kept as a version
+	var out mcpUpdateJobOutput
+	if msg := callTool(t, session, "update_job", map[string]any{"job_id": j.ID, "script": "#!/bin/bash\necho \"v2 $JANUS_ARG_TARGET\"\n"}, &out); msg != "" {
+		t.Fatal(msg)
+	}
+	now := stored()
+	if !strings.Contains(now.Script, "v2") || now.Name != "report" || now.Description != "Original description" || now.TimeoutSeconds != 300 || len(now.Arguments) != 2 || now.Arguments[1].DefaultValue != "hidden-default" || len(now.NotifyOnFailureChannelIds) != 1 {
+		t.Errorf("job after changing only the script = %+v, want everything else as it was", now)
+	}
+	if out.Changes != "Changed script" || out.Script == nil || !strings.Contains(*out.Script, "v2") {
+		t.Errorf("update_job answered %+v, want the new script and what changed", out)
+	}
+	if len(now.Edges.Versions) != 1 || now.Edges.Versions[0].ChangedByEmail != editor.Email || !strings.Contains(now.Edges.Versions[0].Script, "v2") {
+		t.Errorf("versions = %+v, want one by the editor with the new script", now.Edges.Versions)
+	}
+	entry := env.db.Audit.Query().Where(audit.ActionEQ("job.edit")).OnlyX(ctx)
+	if entry.Source != "mcp" || entry.ActorEmail != editor.Email || entry.Details != "Changed script" {
+		t.Errorf("audit entry = %+v, want the editor changing the script via mcp", entry)
+	}
+	var run mcpRun
+	if msg := callTool(t, session, "run_job", map[string]any{"job_id": j.ID}, &run); msg != "" || *run.Output != "v2 staging" {
+		t.Errorf("running the changed job: %q %+v, want the new script's output", msg, run.Output)
+	}
+
+	// Several fields, among them the arguments. A sensitive argument sent back the way
+	// get_job shows it, without its default, keeps the default it had.
+	update := map[string]any{
+		"job_id":          j.ID,
+		"name":            "weekly-report",
+		"description":     "",
+		"timeout_seconds": 90,
+		"arguments": []map[string]any{
+			{"name": "TARGET", "allowed_values": []string{"staging", "production"}, "default_value": "production"},
+			{"name": "TOKEN", "sensitive": true},
+		},
+		"cron_schedule":     "0 6 * * 1",
+		"schedule_enabled":  true,
+		"schedule_timezone": "America/Chicago",
+	}
+	if msg := callTool(t, session, "update_job", update, &out); msg != "" {
+		t.Fatal(msg)
+	}
+	now = stored()
+	if now.Name != "weekly-report" || now.Description != "" || now.TimeoutSeconds != 90 || !now.ScheduleEnabled || now.CronSchedule != "0 6 * * 1" || now.ScheduleTimezone != "America/Chicago" {
+		t.Errorf("job after the second change = %+v", now)
+	}
+	if len(now.Arguments) != 2 || now.Arguments[0].DefaultValue != "production" || len(now.Arguments[0].AllowedValues) != 2 || now.Arguments[1].DefaultValue != "hidden-default" || !now.Arguments[1].Sensitive {
+		t.Errorf("arguments = %+v, want TARGET changed and TOKEN with its hidden default kept", now.Arguments)
+	}
+	if out.Changes != "Changed name, description, arguments, schedule, timeout" {
+		t.Errorf("changes = %q, want everything that was sent and not the script", out.Changes)
+	}
+	cronJobMapLock.Lock()
+	_, scheduled := cronJobs[j.ID]
+	cronJobMapLock.Unlock()
+	if !scheduled || !now.NextCronRunTime.After(time.Now()) {
+		t.Errorf("the job was not put on its schedule")
+	}
+	if msg := callTool(t, session, "update_job", map[string]any{"job_id": j.ID, "schedule_enabled": false}, nil); msg != "" {
+		t.Fatal(msg)
+	}
+	cronJobMapLock.Lock()
+	_, scheduled = cronJobs[j.ID]
+	cronJobMapLock.Unlock()
+	if scheduled || stored().CronSchedule != "0 6 * * 1" {
+		t.Errorf("turning the schedule off should stop it and keep the cron expression")
+	}
+	if msg := callTool(t, session, "update_job", map[string]any{"job_id": j.ID, "arguments": []map[string]any{}}, nil); msg != "" || len(stored().Arguments) != 0 {
+		t.Errorf("an empty argument list should remove every argument: %q %+v", msg, stored().Arguments)
+	}
+
+	// Changes that are refused leave the job as it was
+	before := stored()
+	for name, change := range map[string]map[string]any{
+		"nothing to change":        {},
+		"a name already taken":     {"name": other.Name},
+		"an empty name":            {"name": "  "},
+		"a script with no shebang": {"script": "echo hi"},
+		"a timeout of zero":        {"timeout_seconds": 0},
+		"a bad cron":               {"schedule_enabled": true, "cron_schedule": "nonsense"},
+		"a bad time zone":          {"schedule_timezone": "Mars/Olympus"},
+		"an unknown argument type": {"arguments": []map[string]any{{"name": "A", "type": "boolean"}}},
+		"a schedule with an argument that has no default": {"schedule_enabled": true, "arguments": []map[string]any{{"name": "A"}}},
+	} {
+		change["job_id"] = j.ID
+		if msg := callTool(t, session, "update_job", change, nil); msg == "" {
+			t.Errorf("update_job with %s was accepted", name)
+		}
+	}
+	after := stored()
+	if after.Name != before.Name || after.Script != before.Script || after.ScheduleEnabled != before.ScheduleEnabled || after.TimeoutSeconds != before.TimeoutSeconds || len(after.Edges.Versions) != len(before.Edges.Versions) {
+		t.Errorf("a refused change altered the job or added a version")
+	}
+	removeCronJob(j)
 }
 
 func TestMCPRunJobWaitsOnlyAsLongAsAsked(t *testing.T) {

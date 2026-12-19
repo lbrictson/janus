@@ -21,7 +21,7 @@ import (
 
 // The tools of the MCP endpoint. They follow the rules of the web UI and the REST API:
 // a caller reaches a project's jobs and runs only as a member of the project, any member
-// may start and cancel runs, and creating or deleting a job takes the edit permission.
+// may start and cancel runs, and creating, changing or deleting a job takes the edit permission.
 // Something the caller may not see is reported as not found, so ids cannot be probed.
 // A tool that changes something writes to the audit log.
 
@@ -89,6 +89,12 @@ func addMCPTools(server *mcp.Server, t *mcpTools) {
 			"so it must start with a shebang line such as #!/bin/bash. An argument named NAME reaches the script as the environment variable JANUS_ARG_NAME.",
 		Annotations: &mcp.ToolAnnotations{Title: "Create job", DestructiveHint: &notDestructive},
 	}, t.createJob)
+	mcp.AddTool(server, &mcp.Tool{
+		Name: "update_job",
+		Description: "Change a job. Needs the edit permission on the job's project. Only the fields you give are changed, everything else stays as it is. " +
+			"Call get_job first to see the job as it is now. Every change is kept as a version that can be restored from the web UI.",
+		Annotations: &mcp.ToolAnnotations{Title: "Update job", IdempotentHint: true},
+	}, t.updateJob)
 	mcp.AddTool(server, &mcp.Tool{
 		Name:        "delete_job",
 		Description: "Delete a job for good, along with its run history, versions, schedule and webhooks. Needs the edit permission on the job's project. This cannot be undone.",
@@ -464,17 +470,8 @@ func (t *mcpTools) createJob(ctx context.Context, _ *mcp.CallToolRequest, in mcp
 		return nil, mcpJob{}, errMCPProjectNotFound
 	}
 	name := strings.TrimSpace(in.Name)
-	if name == "" {
-		return nil, mcpJob{}, errors.New("name is required")
-	}
-	if len(name) > 255 {
-		return nil, mcpJob{}, errors.New("name is too long, it must be at most 255 characters")
-	}
-	if strings.TrimSpace(in.Script) == "" {
-		return nil, mcpJob{}, errors.New("script is required")
-	}
-	if !strings.HasPrefix(in.Script, "#!") {
-		return nil, mcpJob{}, errors.New("script must start with a shebang line such as #!/bin/bash, it is run as an executable file")
+	if err := checkJobNameAndScript(name, in.Script); err != nil {
+		return nil, mcpJob{}, err
 	}
 	if in.TimeoutSeconds < 0 {
 		return nil, mcpJob{}, errors.New("timeout_seconds cannot be negative")
@@ -513,6 +510,137 @@ func (t *mcpTools) createJob(ctx context.Context, _ *mcp.CallToolRequest, in mcp
 		return nil, mcpJob{}, errors.New("failed to create job")
 	}
 	out := mcpJob{APIJob: apiJobFromEnt(j, p.ID), Script: &j.Script}
+	return nil, out, nil
+}
+
+// checkJobNameAndScript applies the rules a tool call's job name and script have to meet
+func checkJobNameAndScript(name string, script string) error {
+	if name == "" {
+		return errors.New("name is required")
+	}
+	if len(name) > 255 {
+		return errors.New("name is too long, it must be at most 255 characters")
+	}
+	if strings.TrimSpace(script) == "" {
+		return errors.New("script is required")
+	}
+	if !strings.HasPrefix(script, "#!") {
+		return errors.New("script must start with a shebang line such as #!/bin/bash, it is run as an executable file")
+	}
+	return nil
+}
+
+// mcpUpdateJobInput changes part of a job. Every field but the id is optional, and a
+// pointer, so that leaving a field out can be told apart from setting it to nothing.
+type mcpUpdateJobInput struct {
+	JobID       int     `json:"job_id" jsonschema:"id of the job to change"`
+	Name        *string `json:"name,omitempty" jsonschema:"new name, unique within the project"`
+	Script      *string `json:"script,omitempty" jsonschema:"new script, the whole of it, starting with a shebang line such as #!/bin/bash"`
+	Description *string `json:"description,omitempty" jsonschema:"new description"`
+	// A pointer to the list: an empty list removes every argument, leaving it out keeps them
+	Arguments           *[]mcpJobArgumentInput `json:"arguments,omitempty" jsonschema:"the job's arguments, replacing all of the existing ones. Include the ones to keep, an empty list removes them all. A sensitive argument the job already has keeps its hidden default when default_value is left out."`
+	TimeoutSeconds      *int                   `json:"timeout_seconds,omitempty" jsonschema:"a run is stopped after this long"`
+	CronSchedule        *string                `json:"cron_schedule,omitempty" jsonschema:"five field cron expression to run the job on"`
+	ScheduleEnabled     *bool                  `json:"schedule_enabled,omitempty" jsonschema:"turn the schedule on or off. On needs a cron_schedule, and a default for every argument."`
+	ScheduleTimezone    *string                `json:"schedule_timezone,omitempty" jsonschema:"IANA time zone the schedule is read in, empty for the server's time zone"`
+	AllowConcurrentRuns *bool                  `json:"allow_concurrent_runs,omitempty" jsonschema:"let a run start while another run of the job is in progress"`
+}
+
+type mcpUpdateJobOutput struct {
+	mcpJob
+	Changes string `json:"changes" jsonschema:"which parts of the job were changed"`
+}
+
+// keepHiddenDefaults fills in the default of a sensitive argument that was sent without
+// one, from the argument of the same name the job already has. get_job never shows such a
+// default, so an agent sending the arguments back cannot include it, and without this it
+// would be wiped by any change to the list.
+func keepHiddenDefaults(inputs []mcpJobArgumentInput, existing []schema.JobArgument) []mcpJobArgumentInput {
+	kept := make([]mcpJobArgumentInput, len(inputs))
+	copy(kept, inputs)
+	for i, in := range kept {
+		if !in.Sensitive || in.DefaultValue != "" {
+			continue
+		}
+		for _, have := range existing {
+			if have.Sensitive && have.Name == strings.TrimSpace(in.Name) {
+				kept[i].DefaultValue = have.DefaultValue
+			}
+		}
+	}
+	return kept
+}
+
+func (t *mcpTools) updateJob(ctx context.Context, _ *mcp.CallToolRequest, in mcpUpdateJobInput) (*mcp.CallToolResult, mcpUpdateJobOutput, error) {
+	none := mcpUpdateJobOutput{}
+	j, err := t.loadJob(ctx, in.JobID)
+	if err != nil {
+		return nil, none, err
+	}
+	if !canUserEditProject(t.db, t.caller.UserID, j.Edges.Project.ID) {
+		return nil, none, errors.New("you do not have permission to change jobs in this project")
+	}
+	if in.Name == nil && in.Script == nil && in.Description == nil && in.Arguments == nil && in.TimeoutSeconds == nil &&
+		in.CronSchedule == nil && in.ScheduleEnabled == nil && in.ScheduleTimezone == nil && in.AllowConcurrentRuns == nil {
+		return nil, none, errors.New("nothing to change, give at least one field besides job_id")
+	}
+	// Start from the job as it is, so what is not mentioned (notifications and the file
+	// upload setting among it) is left alone
+	spec := jobSpecFromJob(j)
+	if in.Name != nil {
+		spec.Name = strings.TrimSpace(*in.Name)
+	}
+	if in.Script != nil {
+		spec.Script = *in.Script
+	}
+	if in.Name != nil || in.Script != nil {
+		if err := checkJobNameAndScript(spec.Name, spec.Script); err != nil {
+			return nil, none, err
+		}
+	}
+	if in.Description != nil {
+		spec.Description = *in.Description
+	}
+	if in.TimeoutSeconds != nil {
+		if *in.TimeoutSeconds <= 0 {
+			return nil, none, errors.New("timeout_seconds must be more than 0")
+		}
+		spec.TimeoutSeconds = *in.TimeoutSeconds
+	}
+	if in.CronSchedule != nil {
+		spec.CronSchedule = strings.TrimSpace(*in.CronSchedule)
+	}
+	if in.ScheduleEnabled != nil {
+		spec.ScheduleEnabled = *in.ScheduleEnabled
+	}
+	if in.ScheduleTimezone != nil {
+		spec.ScheduleTimezone = strings.TrimSpace(*in.ScheduleTimezone)
+	}
+	if in.AllowConcurrentRuns != nil {
+		spec.AllowConcurrentRuns = *in.AllowConcurrentRuns
+	}
+	if in.Arguments != nil {
+		arguments, err := jobArgumentsFromMCP(keepHiddenDefaults(*in.Arguments, j.Arguments))
+		if err != nil {
+			return nil, none, err
+		}
+		spec.Arguments = arguments
+	}
+	updated, err := updateJob(ctx, t.db, j, spec, t.caller.Email)
+	changes := ""
+	if updated != nil {
+		changes = describeJobEdit(j, updated)
+		t.audit(auditEntry{Action: "job.edit", TargetType: "job", TargetID: updated.ID, TargetName: updated.Name, Project: j.Edges.Project, Details: changes})
+	}
+	var inputErr *jobInputError
+	if errors.As(err, &inputErr) {
+		return nil, none, inputErr
+	}
+	// A job whose new version could not be recorded was still changed, and is returned
+	if err != nil && updated == nil {
+		return nil, none, errors.New("failed to update job")
+	}
+	out := mcpUpdateJobOutput{mcpJob: mcpJob{APIJob: apiJobFromEnt(updated, j.Edges.Project.ID), Script: &updated.Script}, Changes: changes}
 	return nil, out, nil
 }
 
