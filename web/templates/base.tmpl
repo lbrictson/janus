@@ -42,6 +42,7 @@
             <a class="app-nav-link{{ if hasPrefix $p "/users" }} active{{ end }}" href="/users">Users</a>
             <a class="app-nav-link{{ if hasPrefix $p "/notifications" }} active{{ end }}" href="/notifications">Notifications</a>
             <a class="app-nav-link{{ if hasPrefix $p "/webhooks" }} active{{ end }}" href="/webhooks">Webhooks</a>
+            <a class="app-nav-link{{ if hasPrefix $p "/audit" }} active{{ end }}" href="/audit">Audit log</a>
             <a class="app-nav-link{{ if hasPrefix $p "/admin" }} active{{ end }}" href="/admin">Settings</a>
             {{ end }}
             <div class="app-nav-label">Help</div>
@@ -72,11 +73,12 @@
 </div>
 {{ end }}
 
-{{/* Small coloured dot + label for a run status (success, failed, running, anything else). */}}
+{{/* Small coloured dot + label for a run status (success, failed, running, cancelled, anything else). */}}
 {{ define "status-dot" }}
 {{- if eq . "success" -}}<span class="status status-success"><span class="status-dot"></span>Succeeded</span>
 {{- else if eq . "failed" -}}<span class="status status-failed"><span class="status-dot"></span>Failed</span>
 {{- else if eq . "running" -}}<span class="status status-running"><span class="status-dot"></span>Running</span>
+{{- else if eq . "cancelled" -}}<span class="status status-cancelled"><span class="status-dot"></span>Cancelled</span>
 {{- else -}}<span class="status status-none"><span class="status-dot"></span>{{ . }}</span>
 {{- end -}}
 {{ end }}

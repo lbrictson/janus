@@ -59,17 +59,18 @@
                         <td>
                             {{ if and .ScheduleEnabled .CronSchedule }}
                                 <div>{{ describeCron .CronSchedule }}</div>
-                                <div class="cell-mono">{{ .CronSchedule }}</div>
+                                <div class="cell-mono">{{ .CronSchedule }}{{ if .ScheduleTimezone }} · {{ .ScheduleTimezone }}{{ end }}</div>
                             {{ else }}
                                 <span class="text-muted">Manual only</span>
                             {{ end }}
                         </td>
                         <td>
                             <div class="row-actions">
-                                {{ if $canEdit }}
+                                {{/* Every member of the project can run its jobs, only editors can change them */}}
                                 <a href="/projects/{{$.Project.ID}}/jobs/{{.ID}}/run" class="btn btn-primary btn-sm btn-icon">
                                     <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15l13-7.5z"></path></svg>Run
                                 </a>
+                                {{ if $canEdit }}
                                 <a href="/projects/{{$.Project.ID}}/jobs/{{.ID}}/edit" class="btn btn-outline-light btn-sm">Edit</a>
                                 {{ end }}
                                 <a href="/projects/{{$.Project.ID}}/jobs/{{.ID}}/history" class="btn btn-outline-light btn-sm">History</a>

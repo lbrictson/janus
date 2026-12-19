@@ -1,6 +1,7 @@
 package pkg
 
 import (
+	"fmt"
 	"github.com/labstack/echo/v4"
 	"github.com/lbrictson/janus/ent"
 	"log/slog"
@@ -48,6 +49,7 @@ func formAdminDataRetention(db *ent.Client) echo.HandlerFunc {
 			slog.Error("failed to update data config", "error", err)
 			return renderErrorPage(c, "Failed to update data config", http.StatusInternalServerError)
 		}
+		recordAudit(c, db, auditEntry{Action: "settings.data_retention", TargetType: "settings", TargetName: "Data retention", Details: fmt.Sprintf("Run history kept for %d days", form.JobHistoryDays)})
 		return c.Redirect(http.StatusSeeOther, "/admin")
 	}
 }
@@ -76,6 +78,7 @@ func formAdminSMTP(db *ent.Client) echo.HandlerFunc {
 			slog.Error("failed to update smtp config", "error", err)
 			return renderErrorPage(c, "Failed to update smtp config", http.StatusInternalServerError)
 		}
+		recordAudit(c, db, auditEntry{Action: "settings.smtp", TargetType: "settings", TargetName: "Email (SMTP)", Details: fmt.Sprintf("Server %s:%d, sender %s", form.Host, form.Port, form.FromAddress)})
 		return c.Redirect(http.StatusSeeOther, "/admin")
 	}
 }
@@ -105,6 +108,7 @@ func formJobSettings(db *ent.Client) echo.HandlerFunc {
 			slog.Error("failed to update job config", "error", err)
 			return renderErrorPage(c, "Failed to update job config", http.StatusInternalServerError)
 		}
+		recordAudit(c, db, auditEntry{Action: "settings.jobs", TargetType: "settings", TargetName: "Job settings", Details: fmt.Sprintf("Default timeout %d seconds, at most %d jobs at once", form.MaxJobDuration, form.MaxConcurrent)})
 		return c.Redirect(http.StatusSeeOther, "/admin")
 	}
 }
@@ -156,6 +160,7 @@ func formAdminSecuritySettings(db *ent.Client, config *Config) echo.HandlerFunc 
 		if err := wireSSOConnection(db, config); err != nil {
 			slog.Error("failed to apply SSO settings", "error", err)
 		}
+		recordAudit(c, db, auditEntry{Action: "settings.security", TargetType: "settings", TargetName: "Security", Details: fmt.Sprintf("Single sign-on enabled: %t, provider: %q, password login disabled: %t", enableSSO, form.SSOProvider, disablePasswordLogin)})
 		return c.Redirect(http.StatusSeeOther, "/admin")
 	}
 }

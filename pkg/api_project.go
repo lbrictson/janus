@@ -111,6 +111,7 @@ func apiCreateProject(db *ent.Client) echo.HandlerFunc {
 		if err != nil {
 			return c.JSON(http.StatusInternalServerError, APIError{ErrorMessage: fmt.Sprintf("failed to create project: %v", err)})
 		}
+		recordAudit(c, db, auditEntry{Action: "project.create", TargetType: "project", TargetID: project.ID, TargetName: project.Name, Project: project})
 		return c.JSON(http.StatusOK, APIProject{
 			ID:          project.ID,
 			Name:        project.Name,
@@ -142,6 +143,7 @@ func apiUpdateProject(db *ent.Client) echo.HandlerFunc {
 		if err != nil {
 			return c.JSON(http.StatusInternalServerError, APIError{ErrorMessage: fmt.Sprintf("failed to update project: %v", err)})
 		}
+		recordAudit(c, db, auditEntry{Action: "project.edit", TargetType: "project", TargetID: project.ID, TargetName: project.Name, Project: project})
 		return apiGetProject(db)(c)
 	}
 }
@@ -153,9 +155,14 @@ func apiDeleteProject(db *ent.Client) echo.HandlerFunc {
 		if err != nil {
 			return c.JSON(http.StatusBadRequest, APIError{ErrorMessage: fmt.Sprintf("invalid project id: %v", err)})
 		}
+		// Looked up first only so the audit log can name it
+		deleted, _ := db.Project.Get(c.Request().Context(), idInt)
 		err = deleteProject(c.Request().Context(), db, idInt)
 		if err != nil {
 			return c.JSON(http.StatusInternalServerError, APIError{ErrorMessage: fmt.Sprintf("failed to delete project: %v", err)})
+		}
+		if deleted != nil {
+			recordAudit(c, db, auditEntry{Action: "project.delete", TargetType: "project", TargetID: deleted.ID, TargetName: deleted.Name, Project: deleted})
 		}
 		return c.JSON(http.StatusOK, APIError{ErrorMessage: "project deleted"})
 	}

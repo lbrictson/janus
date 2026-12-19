@@ -27,6 +27,181 @@ func (_u *AuditUpdate) Where(ps ...predicate.Audit) *AuditUpdate {
 	return _u
 }
 
+// SetActorEmail sets the "actor_email" field.
+func (_u *AuditUpdate) SetActorEmail(v string) *AuditUpdate {
+	_u.mutation.SetActorEmail(v)
+	return _u
+}
+
+// SetNillableActorEmail sets the "actor_email" field if the given value is not nil.
+func (_u *AuditUpdate) SetNillableActorEmail(v *string) *AuditUpdate {
+	if v != nil {
+		_u.SetActorEmail(*v)
+	}
+	return _u
+}
+
+// SetActorID sets the "actor_id" field.
+func (_u *AuditUpdate) SetActorID(v int) *AuditUpdate {
+	_u.mutation.ResetActorID()
+	_u.mutation.SetActorID(v)
+	return _u
+}
+
+// SetNillableActorID sets the "actor_id" field if the given value is not nil.
+func (_u *AuditUpdate) SetNillableActorID(v *int) *AuditUpdate {
+	if v != nil {
+		_u.SetActorID(*v)
+	}
+	return _u
+}
+
+// AddActorID adds value to the "actor_id" field.
+func (_u *AuditUpdate) AddActorID(v int) *AuditUpdate {
+	_u.mutation.AddActorID(v)
+	return _u
+}
+
+// SetSource sets the "source" field.
+func (_u *AuditUpdate) SetSource(v string) *AuditUpdate {
+	_u.mutation.SetSource(v)
+	return _u
+}
+
+// SetNillableSource sets the "source" field if the given value is not nil.
+func (_u *AuditUpdate) SetNillableSource(v *string) *AuditUpdate {
+	if v != nil {
+		_u.SetSource(*v)
+	}
+	return _u
+}
+
+// SetAction sets the "action" field.
+func (_u *AuditUpdate) SetAction(v string) *AuditUpdate {
+	_u.mutation.SetAction(v)
+	return _u
+}
+
+// SetNillableAction sets the "action" field if the given value is not nil.
+func (_u *AuditUpdate) SetNillableAction(v *string) *AuditUpdate {
+	if v != nil {
+		_u.SetAction(*v)
+	}
+	return _u
+}
+
+// SetTargetType sets the "target_type" field.
+func (_u *AuditUpdate) SetTargetType(v string) *AuditUpdate {
+	_u.mutation.SetTargetType(v)
+	return _u
+}
+
+// SetNillableTargetType sets the "target_type" field if the given value is not nil.
+func (_u *AuditUpdate) SetNillableTargetType(v *string) *AuditUpdate {
+	if v != nil {
+		_u.SetTargetType(*v)
+	}
+	return _u
+}
+
+// SetTargetID sets the "target_id" field.
+func (_u *AuditUpdate) SetTargetID(v int) *AuditUpdate {
+	_u.mutation.ResetTargetID()
+	_u.mutation.SetTargetID(v)
+	return _u
+}
+
+// SetNillableTargetID sets the "target_id" field if the given value is not nil.
+func (_u *AuditUpdate) SetNillableTargetID(v *int) *AuditUpdate {
+	if v != nil {
+		_u.SetTargetID(*v)
+	}
+	return _u
+}
+
+// AddTargetID adds value to the "target_id" field.
+func (_u *AuditUpdate) AddTargetID(v int) *AuditUpdate {
+	_u.mutation.AddTargetID(v)
+	return _u
+}
+
+// SetTargetName sets the "target_name" field.
+func (_u *AuditUpdate) SetTargetName(v string) *AuditUpdate {
+	_u.mutation.SetTargetName(v)
+	return _u
+}
+
+// SetNillableTargetName sets the "target_name" field if the given value is not nil.
+func (_u *AuditUpdate) SetNillableTargetName(v *string) *AuditUpdate {
+	if v != nil {
+		_u.SetTargetName(*v)
+	}
+	return _u
+}
+
+// SetProjectID sets the "project_id" field.
+func (_u *AuditUpdate) SetProjectID(v int) *AuditUpdate {
+	_u.mutation.ResetProjectID()
+	_u.mutation.SetProjectID(v)
+	return _u
+}
+
+// SetNillableProjectID sets the "project_id" field if the given value is not nil.
+func (_u *AuditUpdate) SetNillableProjectID(v *int) *AuditUpdate {
+	if v != nil {
+		_u.SetProjectID(*v)
+	}
+	return _u
+}
+
+// AddProjectID adds value to the "project_id" field.
+func (_u *AuditUpdate) AddProjectID(v int) *AuditUpdate {
+	_u.mutation.AddProjectID(v)
+	return _u
+}
+
+// SetProjectName sets the "project_name" field.
+func (_u *AuditUpdate) SetProjectName(v string) *AuditUpdate {
+	_u.mutation.SetProjectName(v)
+	return _u
+}
+
+// SetNillableProjectName sets the "project_name" field if the given value is not nil.
+func (_u *AuditUpdate) SetNillableProjectName(v *string) *AuditUpdate {
+	if v != nil {
+		_u.SetProjectName(*v)
+	}
+	return _u
+}
+
+// SetDetails sets the "details" field.
+func (_u *AuditUpdate) SetDetails(v string) *AuditUpdate {
+	_u.mutation.SetDetails(v)
+	return _u
+}
+
+// SetNillableDetails sets the "details" field if the given value is not nil.
+func (_u *AuditUpdate) SetNillableDetails(v *string) *AuditUpdate {
+	if v != nil {
+		_u.SetDetails(*v)
+	}
+	return _u
+}
+
+// SetIPAddress sets the "ip_address" field.
+func (_u *AuditUpdate) SetIPAddress(v string) *AuditUpdate {
+	_u.mutation.SetIPAddress(v)
+	return _u
+}
+
+// SetNillableIPAddress sets the "ip_address" field if the given value is not nil.
+func (_u *AuditUpdate) SetNillableIPAddress(v *string) *AuditUpdate {
+	if v != nil {
+		_u.SetIPAddress(*v)
+	}
+	return _u
+}
+
 // Mutation returns the AuditMutation object of the builder.
 func (_u *AuditUpdate) Mutation() *AuditMutation {
 	return _u.mutation
@@ -68,6 +243,48 @@ func (_u *AuditUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 			}
 		}
 	}
+	if value, ok := _u.mutation.ActorEmail(); ok {
+		_spec.SetField(audit.FieldActorEmail, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.ActorID(); ok {
+		_spec.SetField(audit.FieldActorID, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.AddedActorID(); ok {
+		_spec.AddField(audit.FieldActorID, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.Source(); ok {
+		_spec.SetField(audit.FieldSource, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.Action(); ok {
+		_spec.SetField(audit.FieldAction, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.TargetType(); ok {
+		_spec.SetField(audit.FieldTargetType, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.TargetID(); ok {
+		_spec.SetField(audit.FieldTargetID, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.AddedTargetID(); ok {
+		_spec.AddField(audit.FieldTargetID, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.TargetName(); ok {
+		_spec.SetField(audit.FieldTargetName, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.ProjectID(); ok {
+		_spec.SetField(audit.FieldProjectID, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.AddedProjectID(); ok {
+		_spec.AddField(audit.FieldProjectID, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.ProjectName(); ok {
+		_spec.SetField(audit.FieldProjectName, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.Details(); ok {
+		_spec.SetField(audit.FieldDetails, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.IPAddress(); ok {
+		_spec.SetField(audit.FieldIPAddress, field.TypeString, value)
+	}
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{audit.Label}
@@ -86,6 +303,181 @@ type AuditUpdateOne struct {
 	fields   []string
 	hooks    []Hook
 	mutation *AuditMutation
+}
+
+// SetActorEmail sets the "actor_email" field.
+func (_u *AuditUpdateOne) SetActorEmail(v string) *AuditUpdateOne {
+	_u.mutation.SetActorEmail(v)
+	return _u
+}
+
+// SetNillableActorEmail sets the "actor_email" field if the given value is not nil.
+func (_u *AuditUpdateOne) SetNillableActorEmail(v *string) *AuditUpdateOne {
+	if v != nil {
+		_u.SetActorEmail(*v)
+	}
+	return _u
+}
+
+// SetActorID sets the "actor_id" field.
+func (_u *AuditUpdateOne) SetActorID(v int) *AuditUpdateOne {
+	_u.mutation.ResetActorID()
+	_u.mutation.SetActorID(v)
+	return _u
+}
+
+// SetNillableActorID sets the "actor_id" field if the given value is not nil.
+func (_u *AuditUpdateOne) SetNillableActorID(v *int) *AuditUpdateOne {
+	if v != nil {
+		_u.SetActorID(*v)
+	}
+	return _u
+}
+
+// AddActorID adds value to the "actor_id" field.
+func (_u *AuditUpdateOne) AddActorID(v int) *AuditUpdateOne {
+	_u.mutation.AddActorID(v)
+	return _u
+}
+
+// SetSource sets the "source" field.
+func (_u *AuditUpdateOne) SetSource(v string) *AuditUpdateOne {
+	_u.mutation.SetSource(v)
+	return _u
+}
+
+// SetNillableSource sets the "source" field if the given value is not nil.
+func (_u *AuditUpdateOne) SetNillableSource(v *string) *AuditUpdateOne {
+	if v != nil {
+		_u.SetSource(*v)
+	}
+	return _u
+}
+
+// SetAction sets the "action" field.
+func (_u *AuditUpdateOne) SetAction(v string) *AuditUpdateOne {
+	_u.mutation.SetAction(v)
+	return _u
+}
+
+// SetNillableAction sets the "action" field if the given value is not nil.
+func (_u *AuditUpdateOne) SetNillableAction(v *string) *AuditUpdateOne {
+	if v != nil {
+		_u.SetAction(*v)
+	}
+	return _u
+}
+
+// SetTargetType sets the "target_type" field.
+func (_u *AuditUpdateOne) SetTargetType(v string) *AuditUpdateOne {
+	_u.mutation.SetTargetType(v)
+	return _u
+}
+
+// SetNillableTargetType sets the "target_type" field if the given value is not nil.
+func (_u *AuditUpdateOne) SetNillableTargetType(v *string) *AuditUpdateOne {
+	if v != nil {
+		_u.SetTargetType(*v)
+	}
+	return _u
+}
+
+// SetTargetID sets the "target_id" field.
+func (_u *AuditUpdateOne) SetTargetID(v int) *AuditUpdateOne {
+	_u.mutation.ResetTargetID()
+	_u.mutation.SetTargetID(v)
+	return _u
+}
+
+// SetNillableTargetID sets the "target_id" field if the given value is not nil.
+func (_u *AuditUpdateOne) SetNillableTargetID(v *int) *AuditUpdateOne {
+	if v != nil {
+		_u.SetTargetID(*v)
+	}
+	return _u
+}
+
+// AddTargetID adds value to the "target_id" field.
+func (_u *AuditUpdateOne) AddTargetID(v int) *AuditUpdateOne {
+	_u.mutation.AddTargetID(v)
+	return _u
+}
+
+// SetTargetName sets the "target_name" field.
+func (_u *AuditUpdateOne) SetTargetName(v string) *AuditUpdateOne {
+	_u.mutation.SetTargetName(v)
+	return _u
+}
+
+// SetNillableTargetName sets the "target_name" field if the given value is not nil.
+func (_u *AuditUpdateOne) SetNillableTargetName(v *string) *AuditUpdateOne {
+	if v != nil {
+		_u.SetTargetName(*v)
+	}
+	return _u
+}
+
+// SetProjectID sets the "project_id" field.
+func (_u *AuditUpdateOne) SetProjectID(v int) *AuditUpdateOne {
+	_u.mutation.ResetProjectID()
+	_u.mutation.SetProjectID(v)
+	return _u
+}
+
+// SetNillableProjectID sets the "project_id" field if the given value is not nil.
+func (_u *AuditUpdateOne) SetNillableProjectID(v *int) *AuditUpdateOne {
+	if v != nil {
+		_u.SetProjectID(*v)
+	}
+	return _u
+}
+
+// AddProjectID adds value to the "project_id" field.
+func (_u *AuditUpdateOne) AddProjectID(v int) *AuditUpdateOne {
+	_u.mutation.AddProjectID(v)
+	return _u
+}
+
+// SetProjectName sets the "project_name" field.
+func (_u *AuditUpdateOne) SetProjectName(v string) *AuditUpdateOne {
+	_u.mutation.SetProjectName(v)
+	return _u
+}
+
+// SetNillableProjectName sets the "project_name" field if the given value is not nil.
+func (_u *AuditUpdateOne) SetNillableProjectName(v *string) *AuditUpdateOne {
+	if v != nil {
+		_u.SetProjectName(*v)
+	}
+	return _u
+}
+
+// SetDetails sets the "details" field.
+func (_u *AuditUpdateOne) SetDetails(v string) *AuditUpdateOne {
+	_u.mutation.SetDetails(v)
+	return _u
+}
+
+// SetNillableDetails sets the "details" field if the given value is not nil.
+func (_u *AuditUpdateOne) SetNillableDetails(v *string) *AuditUpdateOne {
+	if v != nil {
+		_u.SetDetails(*v)
+	}
+	return _u
+}
+
+// SetIPAddress sets the "ip_address" field.
+func (_u *AuditUpdateOne) SetIPAddress(v string) *AuditUpdateOne {
+	_u.mutation.SetIPAddress(v)
+	return _u
+}
+
+// SetNillableIPAddress sets the "ip_address" field if the given value is not nil.
+func (_u *AuditUpdateOne) SetNillableIPAddress(v *string) *AuditUpdateOne {
+	if v != nil {
+		_u.SetIPAddress(*v)
+	}
+	return _u
 }
 
 // Mutation returns the AuditMutation object of the builder.
@@ -158,6 +550,48 @@ func (_u *AuditUpdateOne) sqlSave(ctx context.Context) (_node *Audit, err error)
 				ps[i](selector)
 			}
 		}
+	}
+	if value, ok := _u.mutation.ActorEmail(); ok {
+		_spec.SetField(audit.FieldActorEmail, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.ActorID(); ok {
+		_spec.SetField(audit.FieldActorID, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.AddedActorID(); ok {
+		_spec.AddField(audit.FieldActorID, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.Source(); ok {
+		_spec.SetField(audit.FieldSource, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.Action(); ok {
+		_spec.SetField(audit.FieldAction, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.TargetType(); ok {
+		_spec.SetField(audit.FieldTargetType, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.TargetID(); ok {
+		_spec.SetField(audit.FieldTargetID, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.AddedTargetID(); ok {
+		_spec.AddField(audit.FieldTargetID, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.TargetName(); ok {
+		_spec.SetField(audit.FieldTargetName, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.ProjectID(); ok {
+		_spec.SetField(audit.FieldProjectID, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.AddedProjectID(); ok {
+		_spec.AddField(audit.FieldProjectID, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.ProjectName(); ok {
+		_spec.SetField(audit.FieldProjectName, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.Details(); ok {
+		_spec.SetField(audit.FieldDetails, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.IPAddress(); ok {
+		_spec.SetField(audit.FieldIPAddress, field.TypeString, value)
 	}
 	_node = &Audit{config: _u.config}
 	_spec.Assign = _node.assignValues

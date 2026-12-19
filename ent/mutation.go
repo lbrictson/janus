@@ -11,6 +11,7 @@ import (
 
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/sql"
+	"github.com/lbrictson/janus/ent/audit"
 	"github.com/lbrictson/janus/ent/authconfig"
 	"github.com/lbrictson/janus/ent/dataconfig"
 	"github.com/lbrictson/janus/ent/inboundwebhook"
@@ -59,6 +60,21 @@ type AuditMutation struct {
 	op            Op
 	typ           string
 	id            *int
+	created_at    *time.Time
+	actor_email   *string
+	actor_id      *int
+	addactor_id   *int
+	source        *string
+	action        *string
+	target_type   *string
+	target_id     *int
+	addtarget_id  *int
+	target_name   *string
+	project_id    *int
+	addproject_id *int
+	project_name  *string
+	details       *string
+	ip_address    *string
 	clearedFields map[string]struct{}
 	done          bool
 	oldValue      func(context.Context) (*Audit, error)
@@ -163,6 +179,498 @@ func (m *AuditMutation) IDs(ctx context.Context) ([]int, error) {
 	}
 }
 
+// SetCreatedAt sets the "created_at" field.
+func (m *AuditMutation) SetCreatedAt(t time.Time) {
+	m.created_at = &t
+}
+
+// CreatedAt returns the value of the "created_at" field in the mutation.
+func (m *AuditMutation) CreatedAt() (r time.Time, exists bool) {
+	v := m.created_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCreatedAt returns the old "created_at" field's value of the Audit entity.
+// If the Audit object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AuditMutation) OldCreatedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCreatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCreatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCreatedAt: %w", err)
+	}
+	return oldValue.CreatedAt, nil
+}
+
+// ResetCreatedAt resets all changes to the "created_at" field.
+func (m *AuditMutation) ResetCreatedAt() {
+	m.created_at = nil
+}
+
+// SetActorEmail sets the "actor_email" field.
+func (m *AuditMutation) SetActorEmail(s string) {
+	m.actor_email = &s
+}
+
+// ActorEmail returns the value of the "actor_email" field in the mutation.
+func (m *AuditMutation) ActorEmail() (r string, exists bool) {
+	v := m.actor_email
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldActorEmail returns the old "actor_email" field's value of the Audit entity.
+// If the Audit object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AuditMutation) OldActorEmail(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldActorEmail is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldActorEmail requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldActorEmail: %w", err)
+	}
+	return oldValue.ActorEmail, nil
+}
+
+// ResetActorEmail resets all changes to the "actor_email" field.
+func (m *AuditMutation) ResetActorEmail() {
+	m.actor_email = nil
+}
+
+// SetActorID sets the "actor_id" field.
+func (m *AuditMutation) SetActorID(i int) {
+	m.actor_id = &i
+	m.addactor_id = nil
+}
+
+// ActorID returns the value of the "actor_id" field in the mutation.
+func (m *AuditMutation) ActorID() (r int, exists bool) {
+	v := m.actor_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldActorID returns the old "actor_id" field's value of the Audit entity.
+// If the Audit object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AuditMutation) OldActorID(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldActorID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldActorID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldActorID: %w", err)
+	}
+	return oldValue.ActorID, nil
+}
+
+// AddActorID adds i to the "actor_id" field.
+func (m *AuditMutation) AddActorID(i int) {
+	if m.addactor_id != nil {
+		*m.addactor_id += i
+	} else {
+		m.addactor_id = &i
+	}
+}
+
+// AddedActorID returns the value that was added to the "actor_id" field in this mutation.
+func (m *AuditMutation) AddedActorID() (r int, exists bool) {
+	v := m.addactor_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetActorID resets all changes to the "actor_id" field.
+func (m *AuditMutation) ResetActorID() {
+	m.actor_id = nil
+	m.addactor_id = nil
+}
+
+// SetSource sets the "source" field.
+func (m *AuditMutation) SetSource(s string) {
+	m.source = &s
+}
+
+// Source returns the value of the "source" field in the mutation.
+func (m *AuditMutation) Source() (r string, exists bool) {
+	v := m.source
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSource returns the old "source" field's value of the Audit entity.
+// If the Audit object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AuditMutation) OldSource(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSource is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSource requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSource: %w", err)
+	}
+	return oldValue.Source, nil
+}
+
+// ResetSource resets all changes to the "source" field.
+func (m *AuditMutation) ResetSource() {
+	m.source = nil
+}
+
+// SetAction sets the "action" field.
+func (m *AuditMutation) SetAction(s string) {
+	m.action = &s
+}
+
+// Action returns the value of the "action" field in the mutation.
+func (m *AuditMutation) Action() (r string, exists bool) {
+	v := m.action
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldAction returns the old "action" field's value of the Audit entity.
+// If the Audit object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AuditMutation) OldAction(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldAction is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldAction requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldAction: %w", err)
+	}
+	return oldValue.Action, nil
+}
+
+// ResetAction resets all changes to the "action" field.
+func (m *AuditMutation) ResetAction() {
+	m.action = nil
+}
+
+// SetTargetType sets the "target_type" field.
+func (m *AuditMutation) SetTargetType(s string) {
+	m.target_type = &s
+}
+
+// TargetType returns the value of the "target_type" field in the mutation.
+func (m *AuditMutation) TargetType() (r string, exists bool) {
+	v := m.target_type
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldTargetType returns the old "target_type" field's value of the Audit entity.
+// If the Audit object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AuditMutation) OldTargetType(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldTargetType is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldTargetType requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldTargetType: %w", err)
+	}
+	return oldValue.TargetType, nil
+}
+
+// ResetTargetType resets all changes to the "target_type" field.
+func (m *AuditMutation) ResetTargetType() {
+	m.target_type = nil
+}
+
+// SetTargetID sets the "target_id" field.
+func (m *AuditMutation) SetTargetID(i int) {
+	m.target_id = &i
+	m.addtarget_id = nil
+}
+
+// TargetID returns the value of the "target_id" field in the mutation.
+func (m *AuditMutation) TargetID() (r int, exists bool) {
+	v := m.target_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldTargetID returns the old "target_id" field's value of the Audit entity.
+// If the Audit object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AuditMutation) OldTargetID(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldTargetID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldTargetID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldTargetID: %w", err)
+	}
+	return oldValue.TargetID, nil
+}
+
+// AddTargetID adds i to the "target_id" field.
+func (m *AuditMutation) AddTargetID(i int) {
+	if m.addtarget_id != nil {
+		*m.addtarget_id += i
+	} else {
+		m.addtarget_id = &i
+	}
+}
+
+// AddedTargetID returns the value that was added to the "target_id" field in this mutation.
+func (m *AuditMutation) AddedTargetID() (r int, exists bool) {
+	v := m.addtarget_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetTargetID resets all changes to the "target_id" field.
+func (m *AuditMutation) ResetTargetID() {
+	m.target_id = nil
+	m.addtarget_id = nil
+}
+
+// SetTargetName sets the "target_name" field.
+func (m *AuditMutation) SetTargetName(s string) {
+	m.target_name = &s
+}
+
+// TargetName returns the value of the "target_name" field in the mutation.
+func (m *AuditMutation) TargetName() (r string, exists bool) {
+	v := m.target_name
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldTargetName returns the old "target_name" field's value of the Audit entity.
+// If the Audit object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AuditMutation) OldTargetName(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldTargetName is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldTargetName requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldTargetName: %w", err)
+	}
+	return oldValue.TargetName, nil
+}
+
+// ResetTargetName resets all changes to the "target_name" field.
+func (m *AuditMutation) ResetTargetName() {
+	m.target_name = nil
+}
+
+// SetProjectID sets the "project_id" field.
+func (m *AuditMutation) SetProjectID(i int) {
+	m.project_id = &i
+	m.addproject_id = nil
+}
+
+// ProjectID returns the value of the "project_id" field in the mutation.
+func (m *AuditMutation) ProjectID() (r int, exists bool) {
+	v := m.project_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldProjectID returns the old "project_id" field's value of the Audit entity.
+// If the Audit object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AuditMutation) OldProjectID(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldProjectID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldProjectID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldProjectID: %w", err)
+	}
+	return oldValue.ProjectID, nil
+}
+
+// AddProjectID adds i to the "project_id" field.
+func (m *AuditMutation) AddProjectID(i int) {
+	if m.addproject_id != nil {
+		*m.addproject_id += i
+	} else {
+		m.addproject_id = &i
+	}
+}
+
+// AddedProjectID returns the value that was added to the "project_id" field in this mutation.
+func (m *AuditMutation) AddedProjectID() (r int, exists bool) {
+	v := m.addproject_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetProjectID resets all changes to the "project_id" field.
+func (m *AuditMutation) ResetProjectID() {
+	m.project_id = nil
+	m.addproject_id = nil
+}
+
+// SetProjectName sets the "project_name" field.
+func (m *AuditMutation) SetProjectName(s string) {
+	m.project_name = &s
+}
+
+// ProjectName returns the value of the "project_name" field in the mutation.
+func (m *AuditMutation) ProjectName() (r string, exists bool) {
+	v := m.project_name
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldProjectName returns the old "project_name" field's value of the Audit entity.
+// If the Audit object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AuditMutation) OldProjectName(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldProjectName is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldProjectName requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldProjectName: %w", err)
+	}
+	return oldValue.ProjectName, nil
+}
+
+// ResetProjectName resets all changes to the "project_name" field.
+func (m *AuditMutation) ResetProjectName() {
+	m.project_name = nil
+}
+
+// SetDetails sets the "details" field.
+func (m *AuditMutation) SetDetails(s string) {
+	m.details = &s
+}
+
+// Details returns the value of the "details" field in the mutation.
+func (m *AuditMutation) Details() (r string, exists bool) {
+	v := m.details
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldDetails returns the old "details" field's value of the Audit entity.
+// If the Audit object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AuditMutation) OldDetails(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldDetails is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldDetails requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldDetails: %w", err)
+	}
+	return oldValue.Details, nil
+}
+
+// ResetDetails resets all changes to the "details" field.
+func (m *AuditMutation) ResetDetails() {
+	m.details = nil
+}
+
+// SetIPAddress sets the "ip_address" field.
+func (m *AuditMutation) SetIPAddress(s string) {
+	m.ip_address = &s
+}
+
+// IPAddress returns the value of the "ip_address" field in the mutation.
+func (m *AuditMutation) IPAddress() (r string, exists bool) {
+	v := m.ip_address
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldIPAddress returns the old "ip_address" field's value of the Audit entity.
+// If the Audit object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AuditMutation) OldIPAddress(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldIPAddress is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldIPAddress requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldIPAddress: %w", err)
+	}
+	return oldValue.IPAddress, nil
+}
+
+// ResetIPAddress resets all changes to the "ip_address" field.
+func (m *AuditMutation) ResetIPAddress() {
+	m.ip_address = nil
+}
+
 // Where appends a list predicates to the AuditMutation builder.
 func (m *AuditMutation) Where(ps ...predicate.Audit) {
 	m.predicates = append(m.predicates, ps...)
@@ -197,7 +705,43 @@ func (m *AuditMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *AuditMutation) Fields() []string {
-	fields := make([]string, 0, 0)
+	fields := make([]string, 0, 12)
+	if m.created_at != nil {
+		fields = append(fields, audit.FieldCreatedAt)
+	}
+	if m.actor_email != nil {
+		fields = append(fields, audit.FieldActorEmail)
+	}
+	if m.actor_id != nil {
+		fields = append(fields, audit.FieldActorID)
+	}
+	if m.source != nil {
+		fields = append(fields, audit.FieldSource)
+	}
+	if m.action != nil {
+		fields = append(fields, audit.FieldAction)
+	}
+	if m.target_type != nil {
+		fields = append(fields, audit.FieldTargetType)
+	}
+	if m.target_id != nil {
+		fields = append(fields, audit.FieldTargetID)
+	}
+	if m.target_name != nil {
+		fields = append(fields, audit.FieldTargetName)
+	}
+	if m.project_id != nil {
+		fields = append(fields, audit.FieldProjectID)
+	}
+	if m.project_name != nil {
+		fields = append(fields, audit.FieldProjectName)
+	}
+	if m.details != nil {
+		fields = append(fields, audit.FieldDetails)
+	}
+	if m.ip_address != nil {
+		fields = append(fields, audit.FieldIPAddress)
+	}
 	return fields
 }
 
@@ -205,6 +749,32 @@ func (m *AuditMutation) Fields() []string {
 // return value indicates that this field was not set, or was not defined in the
 // schema.
 func (m *AuditMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case audit.FieldCreatedAt:
+		return m.CreatedAt()
+	case audit.FieldActorEmail:
+		return m.ActorEmail()
+	case audit.FieldActorID:
+		return m.ActorID()
+	case audit.FieldSource:
+		return m.Source()
+	case audit.FieldAction:
+		return m.Action()
+	case audit.FieldTargetType:
+		return m.TargetType()
+	case audit.FieldTargetID:
+		return m.TargetID()
+	case audit.FieldTargetName:
+		return m.TargetName()
+	case audit.FieldProjectID:
+		return m.ProjectID()
+	case audit.FieldProjectName:
+		return m.ProjectName()
+	case audit.FieldDetails:
+		return m.Details()
+	case audit.FieldIPAddress:
+		return m.IPAddress()
+	}
 	return nil, false
 }
 
@@ -212,6 +782,32 @@ func (m *AuditMutation) Field(name string) (ent.Value, bool) {
 // returned if the mutation operation is not UpdateOne, or the query to the
 // database failed.
 func (m *AuditMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case audit.FieldCreatedAt:
+		return m.OldCreatedAt(ctx)
+	case audit.FieldActorEmail:
+		return m.OldActorEmail(ctx)
+	case audit.FieldActorID:
+		return m.OldActorID(ctx)
+	case audit.FieldSource:
+		return m.OldSource(ctx)
+	case audit.FieldAction:
+		return m.OldAction(ctx)
+	case audit.FieldTargetType:
+		return m.OldTargetType(ctx)
+	case audit.FieldTargetID:
+		return m.OldTargetID(ctx)
+	case audit.FieldTargetName:
+		return m.OldTargetName(ctx)
+	case audit.FieldProjectID:
+		return m.OldProjectID(ctx)
+	case audit.FieldProjectName:
+		return m.OldProjectName(ctx)
+	case audit.FieldDetails:
+		return m.OldDetails(ctx)
+	case audit.FieldIPAddress:
+		return m.OldIPAddress(ctx)
+	}
 	return nil, fmt.Errorf("unknown Audit field %s", name)
 }
 
@@ -220,6 +816,90 @@ func (m *AuditMutation) OldField(ctx context.Context, name string) (ent.Value, e
 // type.
 func (m *AuditMutation) SetField(name string, value ent.Value) error {
 	switch name {
+	case audit.FieldCreatedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCreatedAt(v)
+		return nil
+	case audit.FieldActorEmail:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetActorEmail(v)
+		return nil
+	case audit.FieldActorID:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetActorID(v)
+		return nil
+	case audit.FieldSource:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSource(v)
+		return nil
+	case audit.FieldAction:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetAction(v)
+		return nil
+	case audit.FieldTargetType:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetTargetType(v)
+		return nil
+	case audit.FieldTargetID:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetTargetID(v)
+		return nil
+	case audit.FieldTargetName:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetTargetName(v)
+		return nil
+	case audit.FieldProjectID:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetProjectID(v)
+		return nil
+	case audit.FieldProjectName:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetProjectName(v)
+		return nil
+	case audit.FieldDetails:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetDetails(v)
+		return nil
+	case audit.FieldIPAddress:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetIPAddress(v)
+		return nil
 	}
 	return fmt.Errorf("unknown Audit field %s", name)
 }
@@ -227,13 +907,31 @@ func (m *AuditMutation) SetField(name string, value ent.Value) error {
 // AddedFields returns all numeric fields that were incremented/decremented during
 // this mutation.
 func (m *AuditMutation) AddedFields() []string {
-	return nil
+	var fields []string
+	if m.addactor_id != nil {
+		fields = append(fields, audit.FieldActorID)
+	}
+	if m.addtarget_id != nil {
+		fields = append(fields, audit.FieldTargetID)
+	}
+	if m.addproject_id != nil {
+		fields = append(fields, audit.FieldProjectID)
+	}
+	return fields
 }
 
 // AddedField returns the numeric value that was incremented/decremented on a field
 // with the given name. The second boolean return value indicates that this field
 // was not set, or was not defined in the schema.
 func (m *AuditMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	case audit.FieldActorID:
+		return m.AddedActorID()
+	case audit.FieldTargetID:
+		return m.AddedTargetID()
+	case audit.FieldProjectID:
+		return m.AddedProjectID()
+	}
 	return nil, false
 }
 
@@ -241,6 +939,29 @@ func (m *AuditMutation) AddedField(name string) (ent.Value, bool) {
 // the field is not defined in the schema, or if the type mismatched the field
 // type.
 func (m *AuditMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	case audit.FieldActorID:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddActorID(v)
+		return nil
+	case audit.FieldTargetID:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddTargetID(v)
+		return nil
+	case audit.FieldProjectID:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddProjectID(v)
+		return nil
+	}
 	return fmt.Errorf("unknown Audit numeric field %s", name)
 }
 
@@ -266,6 +987,44 @@ func (m *AuditMutation) ClearField(name string) error {
 // ResetField resets all changes in the mutation for the field with the given name.
 // It returns an error if the field is not defined in the schema.
 func (m *AuditMutation) ResetField(name string) error {
+	switch name {
+	case audit.FieldCreatedAt:
+		m.ResetCreatedAt()
+		return nil
+	case audit.FieldActorEmail:
+		m.ResetActorEmail()
+		return nil
+	case audit.FieldActorID:
+		m.ResetActorID()
+		return nil
+	case audit.FieldSource:
+		m.ResetSource()
+		return nil
+	case audit.FieldAction:
+		m.ResetAction()
+		return nil
+	case audit.FieldTargetType:
+		m.ResetTargetType()
+		return nil
+	case audit.FieldTargetID:
+		m.ResetTargetID()
+		return nil
+	case audit.FieldTargetName:
+		m.ResetTargetName()
+		return nil
+	case audit.FieldProjectID:
+		m.ResetProjectID()
+		return nil
+	case audit.FieldProjectName:
+		m.ResetProjectName()
+		return nil
+	case audit.FieldDetails:
+		m.ResetDetails()
+		return nil
+	case audit.FieldIPAddress:
+		m.ResetIPAddress()
+		return nil
+	}
 	return fmt.Errorf("unknown Audit field %s", name)
 }
 
@@ -2240,6 +2999,7 @@ type JobMutation struct {
 	description                         *string
 	cron_schedule                       *string
 	schedule_enabled                    *bool
+	schedule_timezone                   *string
 	allow_concurrent_runs               *bool
 	arguments                           *[]schema.JobArgument
 	appendarguments                     []schema.JobArgument
@@ -2541,6 +3301,55 @@ func (m *JobMutation) OldScheduleEnabled(ctx context.Context) (v bool, err error
 // ResetScheduleEnabled resets all changes to the "schedule_enabled" field.
 func (m *JobMutation) ResetScheduleEnabled() {
 	m.schedule_enabled = nil
+}
+
+// SetScheduleTimezone sets the "schedule_timezone" field.
+func (m *JobMutation) SetScheduleTimezone(s string) {
+	m.schedule_timezone = &s
+}
+
+// ScheduleTimezone returns the value of the "schedule_timezone" field in the mutation.
+func (m *JobMutation) ScheduleTimezone() (r string, exists bool) {
+	v := m.schedule_timezone
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldScheduleTimezone returns the old "schedule_timezone" field's value of the Job entity.
+// If the Job object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *JobMutation) OldScheduleTimezone(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldScheduleTimezone is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldScheduleTimezone requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldScheduleTimezone: %w", err)
+	}
+	return oldValue.ScheduleTimezone, nil
+}
+
+// ClearScheduleTimezone clears the value of the "schedule_timezone" field.
+func (m *JobMutation) ClearScheduleTimezone() {
+	m.schedule_timezone = nil
+	m.clearedFields[job.FieldScheduleTimezone] = struct{}{}
+}
+
+// ScheduleTimezoneCleared returns if the "schedule_timezone" field was cleared in this mutation.
+func (m *JobMutation) ScheduleTimezoneCleared() bool {
+	_, ok := m.clearedFields[job.FieldScheduleTimezone]
+	return ok
+}
+
+// ResetScheduleTimezone resets all changes to the "schedule_timezone" field.
+func (m *JobMutation) ResetScheduleTimezone() {
+	m.schedule_timezone = nil
+	delete(m.clearedFields, job.FieldScheduleTimezone)
 }
 
 // SetAllowConcurrentRuns sets the "allow_concurrent_runs" field.
@@ -3448,7 +4257,7 @@ func (m *JobMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *JobMutation) Fields() []string {
-	fields := make([]string, 0, 19)
+	fields := make([]string, 0, 20)
 	if m.name != nil {
 		fields = append(fields, job.FieldName)
 	}
@@ -3460,6 +4269,9 @@ func (m *JobMutation) Fields() []string {
 	}
 	if m.schedule_enabled != nil {
 		fields = append(fields, job.FieldScheduleEnabled)
+	}
+	if m.schedule_timezone != nil {
+		fields = append(fields, job.FieldScheduleTimezone)
 	}
 	if m.allow_concurrent_runs != nil {
 		fields = append(fields, job.FieldAllowConcurrentRuns)
@@ -3522,6 +4334,8 @@ func (m *JobMutation) Field(name string) (ent.Value, bool) {
 		return m.CronSchedule()
 	case job.FieldScheduleEnabled:
 		return m.ScheduleEnabled()
+	case job.FieldScheduleTimezone:
+		return m.ScheduleTimezone()
 	case job.FieldAllowConcurrentRuns:
 		return m.AllowConcurrentRuns()
 	case job.FieldArguments:
@@ -3569,6 +4383,8 @@ func (m *JobMutation) OldField(ctx context.Context, name string) (ent.Value, err
 		return m.OldCronSchedule(ctx)
 	case job.FieldScheduleEnabled:
 		return m.OldScheduleEnabled(ctx)
+	case job.FieldScheduleTimezone:
+		return m.OldScheduleTimezone(ctx)
 	case job.FieldAllowConcurrentRuns:
 		return m.OldAllowConcurrentRuns(ctx)
 	case job.FieldArguments:
@@ -3635,6 +4451,13 @@ func (m *JobMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetScheduleEnabled(v)
+		return nil
+	case job.FieldScheduleTimezone:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetScheduleTimezone(v)
 		return nil
 	case job.FieldAllowConcurrentRuns:
 		v, ok := value.(bool)
@@ -3804,6 +4627,9 @@ func (m *JobMutation) ClearedFields() []string {
 	if m.FieldCleared(job.FieldCronSchedule) {
 		fields = append(fields, job.FieldCronSchedule)
 	}
+	if m.FieldCleared(job.FieldScheduleTimezone) {
+		fields = append(fields, job.FieldScheduleTimezone)
+	}
 	if m.FieldCleared(job.FieldArguments) {
 		fields = append(fields, job.FieldArguments)
 	}
@@ -3842,6 +4668,9 @@ func (m *JobMutation) ClearField(name string) error {
 	case job.FieldCronSchedule:
 		m.ClearCronSchedule()
 		return nil
+	case job.FieldScheduleTimezone:
+		m.ClearScheduleTimezone()
+		return nil
 	case job.FieldArguments:
 		m.ClearArguments()
 		return nil
@@ -3879,6 +4708,9 @@ func (m *JobMutation) ResetField(name string) error {
 		return nil
 	case job.FieldScheduleEnabled:
 		m.ResetScheduleEnabled()
+		return nil
+	case job.FieldScheduleTimezone:
+		m.ResetScheduleTimezone()
 		return nil
 	case job.FieldAllowConcurrentRuns:
 		m.ResetAllowConcurrentRuns()
@@ -5597,6 +6429,7 @@ type JobVersionMutation struct {
 	script                *string
 	cron_schedule         *string
 	schedule_enabled      *bool
+	schedule_timezone     *string
 	allow_concurrent_runs *bool
 	arguments             *[]schema.JobArgument
 	appendarguments       []schema.JobArgument
@@ -5937,6 +6770,55 @@ func (m *JobVersionMutation) ResetScheduleEnabled() {
 	m.schedule_enabled = nil
 }
 
+// SetScheduleTimezone sets the "schedule_timezone" field.
+func (m *JobVersionMutation) SetScheduleTimezone(s string) {
+	m.schedule_timezone = &s
+}
+
+// ScheduleTimezone returns the value of the "schedule_timezone" field in the mutation.
+func (m *JobVersionMutation) ScheduleTimezone() (r string, exists bool) {
+	v := m.schedule_timezone
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldScheduleTimezone returns the old "schedule_timezone" field's value of the JobVersion entity.
+// If the JobVersion object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *JobVersionMutation) OldScheduleTimezone(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldScheduleTimezone is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldScheduleTimezone requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldScheduleTimezone: %w", err)
+	}
+	return oldValue.ScheduleTimezone, nil
+}
+
+// ClearScheduleTimezone clears the value of the "schedule_timezone" field.
+func (m *JobVersionMutation) ClearScheduleTimezone() {
+	m.schedule_timezone = nil
+	m.clearedFields[jobversion.FieldScheduleTimezone] = struct{}{}
+}
+
+// ScheduleTimezoneCleared returns if the "schedule_timezone" field was cleared in this mutation.
+func (m *JobVersionMutation) ScheduleTimezoneCleared() bool {
+	_, ok := m.clearedFields[jobversion.FieldScheduleTimezone]
+	return ok
+}
+
+// ResetScheduleTimezone resets all changes to the "schedule_timezone" field.
+func (m *JobVersionMutation) ResetScheduleTimezone() {
+	m.schedule_timezone = nil
+	delete(m.clearedFields, jobversion.FieldScheduleTimezone)
+}
+
 // SetAllowConcurrentRuns sets the "allow_concurrent_runs" field.
 func (m *JobVersionMutation) SetAllowConcurrentRuns(b bool) {
 	m.allow_concurrent_runs = &b
@@ -6169,7 +7051,7 @@ func (m *JobVersionMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *JobVersionMutation) Fields() []string {
-	fields := make([]string, 0, 10)
+	fields := make([]string, 0, 11)
 	if m.created_at != nil {
 		fields = append(fields, jobversion.FieldCreatedAt)
 	}
@@ -6187,6 +7069,9 @@ func (m *JobVersionMutation) Fields() []string {
 	}
 	if m.schedule_enabled != nil {
 		fields = append(fields, jobversion.FieldScheduleEnabled)
+	}
+	if m.schedule_timezone != nil {
+		fields = append(fields, jobversion.FieldScheduleTimezone)
 	}
 	if m.allow_concurrent_runs != nil {
 		fields = append(fields, jobversion.FieldAllowConcurrentRuns)
@@ -6220,6 +7105,8 @@ func (m *JobVersionMutation) Field(name string) (ent.Value, bool) {
 		return m.CronSchedule()
 	case jobversion.FieldScheduleEnabled:
 		return m.ScheduleEnabled()
+	case jobversion.FieldScheduleTimezone:
+		return m.ScheduleTimezone()
 	case jobversion.FieldAllowConcurrentRuns:
 		return m.AllowConcurrentRuns()
 	case jobversion.FieldArguments:
@@ -6249,6 +7136,8 @@ func (m *JobVersionMutation) OldField(ctx context.Context, name string) (ent.Val
 		return m.OldCronSchedule(ctx)
 	case jobversion.FieldScheduleEnabled:
 		return m.OldScheduleEnabled(ctx)
+	case jobversion.FieldScheduleTimezone:
+		return m.OldScheduleTimezone(ctx)
 	case jobversion.FieldAllowConcurrentRuns:
 		return m.OldAllowConcurrentRuns(ctx)
 	case jobversion.FieldArguments:
@@ -6307,6 +7196,13 @@ func (m *JobVersionMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetScheduleEnabled(v)
+		return nil
+	case jobversion.FieldScheduleTimezone:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetScheduleTimezone(v)
 		return nil
 	case jobversion.FieldAllowConcurrentRuns:
 		v, ok := value.(bool)
@@ -6369,6 +7265,9 @@ func (m *JobVersionMutation) ClearedFields() []string {
 	if m.FieldCleared(jobversion.FieldCronSchedule) {
 		fields = append(fields, jobversion.FieldCronSchedule)
 	}
+	if m.FieldCleared(jobversion.FieldScheduleTimezone) {
+		fields = append(fields, jobversion.FieldScheduleTimezone)
+	}
 	return fields
 }
 
@@ -6385,6 +7284,9 @@ func (m *JobVersionMutation) ClearField(name string) error {
 	switch name {
 	case jobversion.FieldCronSchedule:
 		m.ClearCronSchedule()
+		return nil
+	case jobversion.FieldScheduleTimezone:
+		m.ClearScheduleTimezone()
 		return nil
 	}
 	return fmt.Errorf("unknown JobVersion nullable field %s", name)
@@ -6411,6 +7313,9 @@ func (m *JobVersionMutation) ResetField(name string) error {
 		return nil
 	case jobversion.FieldScheduleEnabled:
 		m.ResetScheduleEnabled()
+		return nil
+	case jobversion.FieldScheduleTimezone:
+		m.ResetScheduleTimezone()
 		return nil
 	case jobversion.FieldAllowConcurrentRuns:
 		m.ResetAllowConcurrentRuns()

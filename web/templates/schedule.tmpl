@@ -39,7 +39,7 @@
                         <td><a href="/projects/{{.ProjectID}}" class="text-reset">{{.ProjectName}}</a></td>
                         <td>
                             <div>{{ describeCron .CronSchedule }}</div>
-                            <div class="cell-mono">{{.CronSchedule}}</div>
+                            <div class="cell-mono">{{.CronSchedule}} · {{.Timezone}}</div>
                         </td>
                         <td>{{.NextRun}}</td>
                         <td><div class="row-actions"><a href="/projects/{{ .ProjectID }}/jobs/{{ .JobID }}/history" class="btn btn-outline-light btn-sm">History</a></div></td>

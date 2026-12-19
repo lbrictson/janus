@@ -148,6 +148,12 @@ func canUserEditProject(db *ent.Client, userID int, projectID int) bool {
 	return false
 }
 
+// canUserRunProject reports whether a user may start and cancel runs of a project's jobs.
+// Every member of a project may, editing its jobs is what takes the edit permission.
+func canUserRunProject(db *ent.Client, userID int, projectID int) bool {
+	return canUserViewProject(db, userID, projectID)
+}
+
 func canUserViewProject(db *ent.Client, userID int, projectID int) bool {
 	p, err := db.ProjectUser.Query().WithUser().WithProject().Where(projectuser.HasProjectWith(project.IDEQ(projectID)), projectuser.HasUserWith(user.IDEQ(userID))).All(context.Background())
 	if err != nil {

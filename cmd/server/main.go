@@ -6,6 +6,8 @@ import (
 	"log/slog"
 	"os"
 	"strings"
+	// Schedules can name a time zone, embed the database so that works in a container without one
+	_ "time/tzdata"
 
 	"entgo.io/ent/dialect"
 	"entgo.io/ent/dialect/sql"

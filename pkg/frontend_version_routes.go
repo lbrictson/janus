@@ -120,6 +120,7 @@ func formRestoreVersionOfJob(db *ent.Client) echo.HandlerFunc {
 			SetArguments(v.Arguments).
 			SetCronSchedule(v.CronSchedule).
 			SetScheduleEnabled(v.ScheduleEnabled).
+			SetScheduleTimezone(v.ScheduleTimezone).
 			SetAllowConcurrentRuns(v.AllowConcurrentRuns).
 			SetRequiresFileUpload(v.RequiresFileUpload).
 			Save(c.Request().Context())
@@ -134,6 +135,7 @@ func formRestoreVersionOfJob(db *ent.Client) echo.HandlerFunc {
 			removeCronJob(updatedJob)
 		}
 		slog.Info("restored version", "version", v.ID, "job", j.ID, "user", self.ID)
+		recordAudit(c, db, auditEntry{Action: "job.restore_version", TargetType: "job", TargetID: updatedJob.ID, TargetName: updatedJob.Name, Project: j.Edges.Project, Details: fmt.Sprintf("Restored the version saved %s by %s", v.CreatedAt.Format("2006-01-02 15:04"), v.ChangedByEmail)})
 		// Create a new version
 		_, err = db.JobVersion.Create().
 			SetJobID(updatedJob.ID).
@@ -143,6 +145,7 @@ func formRestoreVersionOfJob(db *ent.Client) echo.HandlerFunc {
 			SetArguments(updatedJob.Arguments).
 			SetCronSchedule(updatedJob.CronSchedule).
 			SetScheduleEnabled(updatedJob.ScheduleEnabled).
+			SetScheduleTimezone(updatedJob.ScheduleTimezone).
 			SetAllowConcurrentRuns(updatedJob.AllowConcurrentRuns).
 			SetRequiresFileUpload(updatedJob.RequiresFileUpload).
 			SetChangedByEmail(self.Email).

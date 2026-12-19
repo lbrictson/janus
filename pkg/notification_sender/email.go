@@ -6,6 +6,8 @@ import (
 	"github.com/lbrictson/janus/ent"
 	"github.com/matcornic/hermes/v2"
 	"gopkg.in/gomail.v2"
+	"strconv"
+	"strings"
 )
 
 // SendEmailNotification emails a job status update. The SMTP server's certificate is
@@ -22,29 +24,38 @@ func SendEmailNotification(input NewNotificationInput, config ent.SMTPConfig, to
 			Link: serverURL,
 		},
 	}
-	tableData := [][]hermes.Entry{
-		{
-			// Key is the column name, Value is the cell value
-			// First object defines what columns will be displayed
-			{Key: "Job", Value: input.JobName},
-			{Key: "Project", Value: input.ProjectName},
-			{Key: "Status", Value: status},
-		},
+	details := []hermes.Entry{
+		{Key: "Job", Value: input.JobName},
+		{Key: "Project", Value: input.ProjectName},
+		{Key: "Status", Value: status},
+	}
+	if startedBy := input.StartedBy(); startedBy != "" {
+		details = append(details, hermes.Entry{Key: "Triggered by", Value: startedBy})
+	}
+	if input.CancelledBy != "" {
+		details = append(details, hermes.Entry{Key: "Cancelled by", Value: input.CancelledBy})
 	}
 	if input.JobStatus != STARTING {
-		tableData = append(tableData, []hermes.Entry{
-			{Key: "Duration", Value: input.JobDuration},
-		})
+		details = append(details, hermes.Entry{Key: "Duration", Value: input.JobDuration})
+	}
+	if input.Finished() {
+		details = append(details, hermes.Entry{Key: "Exit code", Value: strconv.Itoa(input.ExitCode)})
+	}
+	// One row per line keeps the output's line breaks, which a paragraph would lose
+	var outputTable hermes.Table
+	if input.OutputTail != "" {
+		for _, line := range strings.Split(input.OutputTail, "\n") {
+			outputTable.Data = append(outputTable.Data, []hermes.Entry{{Key: "Last lines of output", Value: line}})
+		}
 	}
 
 	email := hermes.Email{
 		Body: hermes.Body{
-			Name:     input.JobName,
-			Intros:   nil,
-			Greeting: "Job status update:",
-			Table: hermes.Table{
-				Data: tableData,
-			},
+			Name:       input.JobName,
+			Intros:     nil,
+			Greeting:   "Job status update:",
+			Dictionary: details,
+			Table:      outputTable,
 			Actions: []hermes.Action{
 				{
 					Button: hermes.Button{

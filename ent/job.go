@@ -28,6 +28,8 @@ type Job struct {
 	CronSchedule string `json:"cron_schedule,omitempty"`
 	// ScheduleEnabled holds the value of the "schedule_enabled" field.
 	ScheduleEnabled bool `json:"schedule_enabled,omitempty"`
+	// IANA time zone the cron schedule is read in, empty means the server's time zone
+	ScheduleTimezone string `json:"schedule_timezone,omitempty"`
 	// AllowConcurrentRuns holds the value of the "allow_concurrent_runs" field.
 	AllowConcurrentRuns bool `json:"allow_concurrent_runs,omitempty"`
 	// List of arguments that can be passed to this job
@@ -118,7 +120,7 @@ func (*Job) scanValues(columns []string) ([]any, error) {
 			values[i] = new(sql.NullBool)
 		case job.FieldID, job.FieldAverageDurationMs, job.FieldTimeoutSeconds:
 			values[i] = new(sql.NullInt64)
-		case job.FieldName, job.FieldDescription, job.FieldCronSchedule, job.FieldScript:
+		case job.FieldName, job.FieldDescription, job.FieldCronSchedule, job.FieldScheduleTimezone, job.FieldScript:
 			values[i] = new(sql.NullString)
 		case job.FieldLastEditTime, job.FieldCreatedAt, job.FieldLastRunTime, job.FieldNextCronRunTime:
 			values[i] = new(sql.NullTime)
@@ -168,6 +170,12 @@ func (_m *Job) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field schedule_enabled", values[i])
 			} else if value.Valid {
 				_m.ScheduleEnabled = value.Bool
+			}
+		case job.FieldScheduleTimezone:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field schedule_timezone", values[i])
+			} else if value.Valid {
+				_m.ScheduleTimezone = value.String
 			}
 		case job.FieldAllowConcurrentRuns:
 			if value, ok := values[i].(*sql.NullBool); !ok {
@@ -336,6 +344,9 @@ func (_m *Job) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("schedule_enabled=")
 	builder.WriteString(fmt.Sprintf("%v", _m.ScheduleEnabled))
+	builder.WriteString(", ")
+	builder.WriteString("schedule_timezone=")
+	builder.WriteString(_m.ScheduleTimezone)
 	builder.WriteString(", ")
 	builder.WriteString("allow_concurrent_runs=")
 	builder.WriteString(fmt.Sprintf("%v", _m.AllowConcurrentRuns))

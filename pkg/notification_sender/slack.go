@@ -45,15 +45,23 @@ func SendSlackNotification(input NewNotificationInput, webhookURL string) error 
 			},
 		},
 	}
+	section := func(text string) SlackBlock {
+		return SlackBlock{Type: "section", Text: SlackSection{Type: "mrkdwn", Text: text}}
+	}
+	if startedBy := input.StartedBy(); startedBy != "" {
+		p = append(p, section(fmt.Sprintf("Triggered by: %v", startedBy)))
+	}
+	if input.CancelledBy != "" {
+		p = append(p, section(fmt.Sprintf("Cancelled by: %v", input.CancelledBy)))
+	}
 	if input.JobStatus != STARTING {
-		durationBlock := SlackBlock{
-			Type: "section",
-			Text: SlackSection{
-				Type: "mrkdwn",
-				Text: fmt.Sprintf("Duration: %v", input.JobDuration),
-			},
-		}
-		p = append(p, durationBlock)
+		p = append(p, section(fmt.Sprintf("Duration: %v", input.JobDuration)))
+	}
+	if input.Finished() {
+		p = append(p, section(fmt.Sprintf("Exit code: %v", input.ExitCode)))
+	}
+	if input.OutputTail != "" {
+		p = append(p, section("Last lines of output:\n"+codeBlock(input.OutputTail)))
 	}
 	payload := SlackPayload{
 		Blocks: p,

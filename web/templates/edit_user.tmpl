@@ -51,7 +51,7 @@
                             <td>
                                 <select class="form-select" id="perm{{.ID}}" name="{{.ID}}">
                                     <option value="None" {{if eq .Access "None"}}selected{{end}}>No access</option>
-                                    <option value="View" {{if eq .Access "View"}}selected{{end}}>View runs</option>
+                                    <option value="View" {{if eq .Access "View"}}selected{{end}}>Run jobs</option>
                                     <option value="Edit" {{if eq .Access "Edit"}}selected{{end}}>Run and edit jobs</option>
                                 </select>
                             </td>

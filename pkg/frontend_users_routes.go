@@ -1,6 +1,7 @@
 package pkg
 
 import (
+	"fmt"
 	"github.com/labstack/echo/v4"
 	"github.com/lbrictson/janus/ent"
 	"github.com/lbrictson/janus/ent/project"
@@ -130,7 +131,8 @@ func formAdminEditUserSetNewPassword(db *ent.Client) echo.HandlerFunc {
 			slog.Error("failed to parse user id", "error", err)
 			return renderErrorPage(c, "failed to parse user id", http.StatusBadRequest)
 		}
-		if _, err := db.User.Query().Where(user.ID(id)).Only(c.Request().Context()); err != nil {
+		target, err := db.User.Query().Where(user.ID(id)).Only(c.Request().Context())
+		if err != nil {
 			slog.Error("failed to query user for password reset", "error", err)
 			return renderErrorPage(c, "failed to query user", http.StatusInternalServerError)
 		}
@@ -160,6 +162,7 @@ func formAdminEditUserSetNewPassword(db *ent.Client) echo.HandlerFunc {
 			return renderErrorPage(c, "failed to update user password", http.StatusInternalServerError)
 		}
 		slog.Info("admin updated user password", "user_id", id, "admin_id", c.Get("userID"))
+		recordAudit(c, db, auditEntry{Action: "user.set_password", TargetType: "user", TargetID: id, TargetName: target.Email})
 		return renderEditUser(c, db, id, http.StatusOK, map[string]any{"Success": "Password updated"})
 	}
 }
@@ -171,7 +174,8 @@ func formAdminSetUserRole(db *ent.Client) echo.HandlerFunc {
 			slog.Error("failed to parse user id", "error", err)
 			return renderErrorPage(c, "failed to parse user id", http.StatusBadRequest)
 		}
-		if _, err := db.User.Query().Where(user.ID(id)).Only(c.Request().Context()); err != nil {
+		target, err := db.User.Query().Where(user.ID(id)).Only(c.Request().Context())
+		if err != nil {
 			slog.Error("failed to query user for role change", "error", err)
 			return renderErrorPage(c, "failed to query user", http.StatusInternalServerError)
 		}
@@ -193,6 +197,11 @@ func formAdminSetUserRole(db *ent.Client) echo.HandlerFunc {
 			return renderErrorPage(c, "failed to update user role", http.StatusInternalServerError)
 		}
 		slog.Info("admin updated user role", "user_id", id, "admin_id", c.Get("userID"))
+		roleName := "user"
+		if role {
+			roleName = "admin"
+		}
+		recordAudit(c, db, auditEntry{Action: "user.set_role", TargetType: "user", TargetID: id, TargetName: target.Email, Details: "Role set to " + roleName})
 		reloadAPIKeys(db)
 		return renderEditUser(c, db, id, http.StatusOK, map[string]any{"Success": "Role updated"})
 	}
@@ -235,7 +244,7 @@ func formCreateNewUser(db *ent.Client) echo.HandlerFunc {
 		if form.Role == "admin" {
 			isAdmin = true
 		}
-		_, err = db.User.Create().
+		created, err := db.User.Create().
 			SetEmail(form.Email).
 			SetEncryptedPassword(hashedPassword).
 			SetAdmin(isAdmin).
@@ -246,6 +255,11 @@ func formCreateNewUser(db *ent.Client) echo.HandlerFunc {
 			return renderErrorPage(c, "failed to create user", http.StatusInternalServerError)
 		}
 		slog.Info("admin created new user", "email", form.Email, "admin_id", c.Get("userID"))
+		createdRole := "user"
+		if isAdmin {
+			createdRole = "admin"
+		}
+		recordAudit(c, db, auditEntry{Action: "user.create", TargetType: "user", TargetID: created.ID, TargetName: created.Email, Details: "Role " + createdRole})
 		reloadAPIKeys(db)
 		return c.Redirect(http.StatusSeeOther, "/users")
 	}
@@ -258,11 +272,17 @@ func formDeleteUser(db *ent.Client) echo.HandlerFunc {
 			slog.Error("failed to parse user id", "error", err)
 			return renderErrorPage(c, "failed to parse user id", http.StatusBadRequest)
 		}
+		// Looked up first only so the audit log can name them
+		deletedEmail := ""
+		if existing, getErr := db.User.Get(c.Request().Context(), id); getErr == nil {
+			deletedEmail = existing.Email
+		}
 		_, err = db.User.Delete().Where(user.ID(id)).Exec(c.Request().Context())
 		if err != nil {
 			slog.Error("failed to delete user", "error", err)
 			return renderErrorPage(c, "failed to delete user", http.StatusInternalServerError)
 		}
+		recordAudit(c, db, auditEntry{Action: "user.delete", TargetType: "user", TargetID: id, TargetName: deletedEmail})
 		slog.Info("admin deleted user", "user_id", id, "admin_id", c.Get("userID"))
 		reloadAPIKeys(db)
 		return c.Redirect(http.StatusSeeOther, "/users")
@@ -286,14 +306,22 @@ func formUpdateUserPermissions(db *ent.Client) echo.HandlerFunc {
 			slog.Error("failed to get user permissions", "error", err)
 			return renderErrorPage(c, "failed to get user permissions", http.StatusInternalServerError)
 		}
+		targetEmail := ""
+		if target, getErr := db.User.Get(c.Request().Context(), id); getErr == nil {
+			targetEmail = target.Email
+		}
 		for _, p := range allProjects {
 			access := c.FormValue(strconv.Itoa(p.ID))
-			if access == "None" {
-				db.ProjectUser.Delete().Where(projectuser.HasUserWith(user.IDEQ(id)), projectuser.HasProjectWith(project.IDEQ(p.ID))).Exec(c.Request().Context())
+			// A project the form said nothing about keeps the access it has
+			if access != "None" && access != "View" && access != "Edit" {
 				continue
 			}
-			// A project the form said nothing about keeps the access it has
-			if access != "View" && access != "Edit" {
+			// Only a change is worth an audit entry, the form posts every project every time
+			if access != userPermissions[p.ID] {
+				recordAudit(c, db, auditEntry{Action: "user.set_project_access", TargetType: "user", TargetID: id, TargetName: targetEmail, Project: p, Details: fmt.Sprintf("Access changed from %s to %s", projectAccessLabel(userPermissions[p.ID]), projectAccessLabel(access))})
+			}
+			if access == "None" {
+				db.ProjectUser.Delete().Where(projectuser.HasUserWith(user.IDEQ(id)), projectuser.HasProjectWith(project.IDEQ(p.ID))).Exec(c.Request().Context())
 				continue
 			}
 			if userPermissions[p.ID] != "None" {
@@ -317,5 +345,17 @@ func formUpdateUserPermissions(db *ent.Client) echo.HandlerFunc {
 		reloadAPIKeys(db)
 		slog.Info("admin updated user permissions", "user_id", id, "admin_id", c.Get("userID"))
 		return c.Redirect(http.StatusSeeOther, "/users")
+	}
+}
+
+// projectAccessLabel names a project access level the way the edit user page does
+func projectAccessLabel(access string) string {
+	switch access {
+	case "Edit":
+		return "edit jobs"
+	case "View":
+		return "run jobs"
+	default:
+		return "no access"
 	}
 }

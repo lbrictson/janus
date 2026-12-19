@@ -4,7 +4,10 @@ Webhooks provide a way to trigger Janus jobs from external systems via HTTP requ
 
 ## Creating a Webhook
 
+Creating and deleting webhooks needs the global admin role.
+
 To create an inbound webhook:
+
 1. Navigate to the Webhooks section in the Janus UI
 2. Select the job you want to trigger
 3. Optionally enable API key authentication
@@ -14,7 +17,7 @@ To create an inbound webhook:
 
 Once created, your webhook will have a URL in the following format:
 ```
-https://your-janus-instance/webhook/execute/{unique-key}
+https://your-janus-instance/inbound-webhook/{unique-key}
 ```
 
 ## Authentication
@@ -26,13 +29,14 @@ If API key authentication is disabled, anyone with the webhook URL can trigger t
 
 ### With API Key Authentication
 When API key authentication is enabled:
+
 1. An API key will be generated when you create the webhook
 2. Include the API key in the request header: `X-API-KEY: your-api-key`
 3. Requests without the correct API key will receive a 401 Unauthorized response
 
 Example curl command with authentication:
 ```bash
-curl -X POST https://your-janus-instance/webhook/execute/abc123 \
+curl -X POST https://your-janus-instance/inbound-webhook/abc123 \
   -H "X-API-KEY: your-api-key" \
   -H "Content-Type: application/json" \
   -d '{"message": "Hello from webhook"}'
@@ -84,6 +88,8 @@ esac
 - **File Uploads**: Jobs that require file uploads cannot be triggered via webhooks
 - **Arguments**: All job arguments must have default values, as webhooks cannot provide runtime argument values (except for the webhook payload itself)
 - **Scheduled Jobs**: Jobs triggered by webhooks will not affect the job's regular schedule if one exists
+- **Passing argument values**: To start a job with argument values of your choosing from another system, use the
+  [REST API](../api.md#run-a-job) instead of a webhook
 
 ## GET vs POST Requests
 
@@ -94,8 +100,10 @@ esac
 
 | Code | Description |
 |------|-------------|
-| 200  | Job triggered successfully |
+| 200  | Job triggered successfully, the response body is the URL of the run |
 | 401  | Invalid or missing API key (when authentication is enabled) |
+| 404  | The job this webhook triggered has been deleted |
+| 413  | The POST body is larger than 100KB |
 | 500  | Job failed to start (check job requirements) |
 
 ## Best Practices

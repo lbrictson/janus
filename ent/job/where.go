@@ -75,6 +75,11 @@ func ScheduleEnabled(v bool) predicate.Job {
 	return predicate.Job(sql.FieldEQ(FieldScheduleEnabled, v))
 }
 
+// ScheduleTimezone applies equality check predicate on the "schedule_timezone" field. It's identical to ScheduleTimezoneEQ.
+func ScheduleTimezone(v string) predicate.Job {
+	return predicate.Job(sql.FieldEQ(FieldScheduleTimezone, v))
+}
+
 // AllowConcurrentRuns applies equality check predicate on the "allow_concurrent_runs" field. It's identical to AllowConcurrentRunsEQ.
 func AllowConcurrentRuns(v bool) predicate.Job {
 	return predicate.Job(sql.FieldEQ(FieldAllowConcurrentRuns, v))
@@ -353,6 +358,81 @@ func ScheduleEnabledEQ(v bool) predicate.Job {
 // ScheduleEnabledNEQ applies the NEQ predicate on the "schedule_enabled" field.
 func ScheduleEnabledNEQ(v bool) predicate.Job {
 	return predicate.Job(sql.FieldNEQ(FieldScheduleEnabled, v))
+}
+
+// ScheduleTimezoneEQ applies the EQ predicate on the "schedule_timezone" field.
+func ScheduleTimezoneEQ(v string) predicate.Job {
+	return predicate.Job(sql.FieldEQ(FieldScheduleTimezone, v))
+}
+
+// ScheduleTimezoneNEQ applies the NEQ predicate on the "schedule_timezone" field.
+func ScheduleTimezoneNEQ(v string) predicate.Job {
+	return predicate.Job(sql.FieldNEQ(FieldScheduleTimezone, v))
+}
+
+// ScheduleTimezoneIn applies the In predicate on the "schedule_timezone" field.
+func ScheduleTimezoneIn(vs ...string) predicate.Job {
+	return predicate.Job(sql.FieldIn(FieldScheduleTimezone, vs...))
+}
+
+// ScheduleTimezoneNotIn applies the NotIn predicate on the "schedule_timezone" field.
+func ScheduleTimezoneNotIn(vs ...string) predicate.Job {
+	return predicate.Job(sql.FieldNotIn(FieldScheduleTimezone, vs...))
+}
+
+// ScheduleTimezoneGT applies the GT predicate on the "schedule_timezone" field.
+func ScheduleTimezoneGT(v string) predicate.Job {
+	return predicate.Job(sql.FieldGT(FieldScheduleTimezone, v))
+}
+
+// ScheduleTimezoneGTE applies the GTE predicate on the "schedule_timezone" field.
+func ScheduleTimezoneGTE(v string) predicate.Job {
+	return predicate.Job(sql.FieldGTE(FieldScheduleTimezone, v))
+}
+
+// ScheduleTimezoneLT applies the LT predicate on the "schedule_timezone" field.
+func ScheduleTimezoneLT(v string) predicate.Job {
+	return predicate.Job(sql.FieldLT(FieldScheduleTimezone, v))
+}
+
+// ScheduleTimezoneLTE applies the LTE predicate on the "schedule_timezone" field.
+func ScheduleTimezoneLTE(v string) predicate.Job {
+	return predicate.Job(sql.FieldLTE(FieldScheduleTimezone, v))
+}
+
+// ScheduleTimezoneContains applies the Contains predicate on the "schedule_timezone" field.
+func ScheduleTimezoneContains(v string) predicate.Job {
+	return predicate.Job(sql.FieldContains(FieldScheduleTimezone, v))
+}
+
+// ScheduleTimezoneHasPrefix applies the HasPrefix predicate on the "schedule_timezone" field.
+func ScheduleTimezoneHasPrefix(v string) predicate.Job {
+	return predicate.Job(sql.FieldHasPrefix(FieldScheduleTimezone, v))
+}
+
+// ScheduleTimezoneHasSuffix applies the HasSuffix predicate on the "schedule_timezone" field.
+func ScheduleTimezoneHasSuffix(v string) predicate.Job {
+	return predicate.Job(sql.FieldHasSuffix(FieldScheduleTimezone, v))
+}
+
+// ScheduleTimezoneIsNil applies the IsNil predicate on the "schedule_timezone" field.
+func ScheduleTimezoneIsNil() predicate.Job {
+	return predicate.Job(sql.FieldIsNull(FieldScheduleTimezone))
+}
+
+// ScheduleTimezoneNotNil applies the NotNil predicate on the "schedule_timezone" field.
+func ScheduleTimezoneNotNil() predicate.Job {
+	return predicate.Job(sql.FieldNotNull(FieldScheduleTimezone))
+}
+
+// ScheduleTimezoneEqualFold applies the EqualFold predicate on the "schedule_timezone" field.
+func ScheduleTimezoneEqualFold(v string) predicate.Job {
+	return predicate.Job(sql.FieldEqualFold(FieldScheduleTimezone, v))
+}
+
+// ScheduleTimezoneContainsFold applies the ContainsFold predicate on the "schedule_timezone" field.
+func ScheduleTimezoneContainsFold(v string) predicate.Job {
+	return predicate.Job(sql.FieldContainsFold(FieldScheduleTimezone, v))
 }
 
 // AllowConcurrentRunsEQ applies the EQ predicate on the "allow_concurrent_runs" field.

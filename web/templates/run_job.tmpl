@@ -1,6 +1,8 @@
 {{/*
     The job page. Run form on the left, the output of one run on the right
     (streamed live with HTMX while the run is going), recent runs underneath.
+    Every member of the project gets the run form and the cancel button (.CanRun),
+    only editors get the links to the job's settings and versions (.CanEdit).
     Rendered for both /projects/:p/jobs/:j/run and /projects/:p/jobs/:j/run/:history_id.
 */}}
 {{define "job-workbench"}}
@@ -27,7 +29,7 @@
             </div>
             <div class="page-actions">
                 <a href="/projects/{{ .Project.ID }}/jobs/{{ .Job.ID }}/history" class="btn btn-outline-light">All runs</a>
-                {{ if .CanRun }}
+                {{ if .CanEdit }}
                 <a href="/projects/{{ .Project.ID }}/jobs/{{ .Job.ID }}/versions" class="btn btn-outline-light">Versions</a>
                 <a href="/projects/{{ .Project.ID }}/jobs/{{ .Job.ID }}/edit" class="btn btn-outline-light">Edit job</a>
                 {{ end }}
@@ -78,7 +80,7 @@
                     </button>
                     <dl class="kv mt-1">
                         <dt>Schedule</dt>
-                        <dd>{{ if and .Job.ScheduleEnabled .Job.CronSchedule }}{{ describeCron .Job.CronSchedule }}{{ else }}Manual only{{ end }}</dd>
+                        <dd>{{ if and .Job.ScheduleEnabled .Job.CronSchedule }}{{ describeCron .Job.CronSchedule }} <span class="text-muted">({{ if .Job.ScheduleTimezone }}{{ .Job.ScheduleTimezone }}{{ else }}{{ .ServerTimezone }}{{ end }})</span>{{ else }}Manual only{{ end }}</dd>
                         <dt>Timeout</dt>
                         <dd>{{ .Job.TimeoutSeconds }}s</dd>
                         {{ if .Job.AverageDurationMs }}<dt>Usually takes</dt><dd>{{ duration .Job.AverageDurationMs }}</dd>{{ end }}
@@ -99,6 +101,12 @@
                         <span class="meta">started {{ ago .History.CreatedAt }}{{ if ne .History.Status "running" }} · took {{ duration .History.DurationMs }}{{ if ne .History.ExitCode 0 }} · exit code {{ .History.ExitCode }}{{ end }}{{ end }}</span>
                         <span class="flex-grow-1"></span>
                         {{ if .RealTimeOutput }}<span class="meta">Live</span>{{ end }}
+                        {{ if and .CanRun (eq .History.Status "running") }}
+                        <form method="POST" action="/projects/{{ .Project.ID }}/jobs/{{ .Job.ID }}/run/{{ .History.ID }}/cancel" class="m-0"
+                              onsubmit="return confirmCancel(this)">
+                            <button type="submit" class="btn btn-outline-danger btn-sm">Cancel run</button>
+                        </form>
+                        {{ end }}
                         <button type="button" class="btn btn-outline-light btn-sm" onclick="copyOutput(this)">Copy output</button>
                     </div>
                     <div class="run-meta">
@@ -168,6 +176,13 @@
                 button.textContent = 'Copied';
                 setTimeout(function () { button.textContent = label; }, 1500);
             });
+        }
+        function confirmCancel(form) {
+            if (!confirm('Stop this run? Whatever it has already done will not be undone.')) return false;
+            const button = form.querySelector('button[type=submit]');
+            button.disabled = true;
+            button.textContent = 'Cancelling…';
+            return true;
         }
         function startRun(form) {
             const button = form.querySelector('button[type=submit]');

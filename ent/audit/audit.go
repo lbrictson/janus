@@ -3,6 +3,8 @@
 package audit
 
 import (
+	"time"
+
 	"entgo.io/ent/dialect/sql"
 )
 
@@ -11,6 +13,30 @@ const (
 	Label = "audit"
 	// FieldID holds the string denoting the id field in the database.
 	FieldID = "id"
+	// FieldCreatedAt holds the string denoting the created_at field in the database.
+	FieldCreatedAt = "created_at"
+	// FieldActorEmail holds the string denoting the actor_email field in the database.
+	FieldActorEmail = "actor_email"
+	// FieldActorID holds the string denoting the actor_id field in the database.
+	FieldActorID = "actor_id"
+	// FieldSource holds the string denoting the source field in the database.
+	FieldSource = "source"
+	// FieldAction holds the string denoting the action field in the database.
+	FieldAction = "action"
+	// FieldTargetType holds the string denoting the target_type field in the database.
+	FieldTargetType = "target_type"
+	// FieldTargetID holds the string denoting the target_id field in the database.
+	FieldTargetID = "target_id"
+	// FieldTargetName holds the string denoting the target_name field in the database.
+	FieldTargetName = "target_name"
+	// FieldProjectID holds the string denoting the project_id field in the database.
+	FieldProjectID = "project_id"
+	// FieldProjectName holds the string denoting the project_name field in the database.
+	FieldProjectName = "project_name"
+	// FieldDetails holds the string denoting the details field in the database.
+	FieldDetails = "details"
+	// FieldIPAddress holds the string denoting the ip_address field in the database.
+	FieldIPAddress = "ip_address"
 	// Table holds the table name of the audit in the database.
 	Table = "audits"
 )
@@ -18,6 +44,18 @@ const (
 // Columns holds all SQL columns for audit fields.
 var Columns = []string{
 	FieldID,
+	FieldCreatedAt,
+	FieldActorEmail,
+	FieldActorID,
+	FieldSource,
+	FieldAction,
+	FieldTargetType,
+	FieldTargetID,
+	FieldTargetName,
+	FieldProjectID,
+	FieldProjectName,
+	FieldDetails,
+	FieldIPAddress,
 }
 
 // ValidColumn reports if the column name is valid (part of the table columns).
@@ -30,10 +68,97 @@ func ValidColumn(column string) bool {
 	return false
 }
 
+var (
+	// DefaultCreatedAt holds the default value on creation for the "created_at" field.
+	DefaultCreatedAt func() time.Time
+	// DefaultActorEmail holds the default value on creation for the "actor_email" field.
+	DefaultActorEmail string
+	// DefaultActorID holds the default value on creation for the "actor_id" field.
+	DefaultActorID int
+	// DefaultSource holds the default value on creation for the "source" field.
+	DefaultSource string
+	// DefaultAction holds the default value on creation for the "action" field.
+	DefaultAction string
+	// DefaultTargetType holds the default value on creation for the "target_type" field.
+	DefaultTargetType string
+	// DefaultTargetID holds the default value on creation for the "target_id" field.
+	DefaultTargetID int
+	// DefaultTargetName holds the default value on creation for the "target_name" field.
+	DefaultTargetName string
+	// DefaultProjectID holds the default value on creation for the "project_id" field.
+	DefaultProjectID int
+	// DefaultProjectName holds the default value on creation for the "project_name" field.
+	DefaultProjectName string
+	// DefaultDetails holds the default value on creation for the "details" field.
+	DefaultDetails string
+	// DefaultIPAddress holds the default value on creation for the "ip_address" field.
+	DefaultIPAddress string
+)
+
 // OrderOption defines the ordering options for the Audit queries.
 type OrderOption func(*sql.Selector)
 
 // ByID orders the results by the id field.
 func ByID(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldID, opts...).ToFunc()
+}
+
+// ByCreatedAt orders the results by the created_at field.
+func ByCreatedAt(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldCreatedAt, opts...).ToFunc()
+}
+
+// ByActorEmail orders the results by the actor_email field.
+func ByActorEmail(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldActorEmail, opts...).ToFunc()
+}
+
+// ByActorID orders the results by the actor_id field.
+func ByActorID(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldActorID, opts...).ToFunc()
+}
+
+// BySource orders the results by the source field.
+func BySource(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldSource, opts...).ToFunc()
+}
+
+// ByAction orders the results by the action field.
+func ByAction(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldAction, opts...).ToFunc()
+}
+
+// ByTargetType orders the results by the target_type field.
+func ByTargetType(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldTargetType, opts...).ToFunc()
+}
+
+// ByTargetID orders the results by the target_id field.
+func ByTargetID(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldTargetID, opts...).ToFunc()
+}
+
+// ByTargetName orders the results by the target_name field.
+func ByTargetName(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldTargetName, opts...).ToFunc()
+}
+
+// ByProjectID orders the results by the project_id field.
+func ByProjectID(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldProjectID, opts...).ToFunc()
+}
+
+// ByProjectName orders the results by the project_name field.
+func ByProjectName(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldProjectName, opts...).ToFunc()
+}
+
+// ByDetails orders the results by the details field.
+func ByDetails(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldDetails, opts...).ToFunc()
+}
+
+// ByIPAddress orders the results by the ip_address field.
+func ByIPAddress(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldIPAddress, opts...).ToFunc()
 }

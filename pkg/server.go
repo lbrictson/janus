@@ -134,6 +134,7 @@ func RunServer(config *Config, db *ent.Client) {
 	adminRequired.POST("/admin/smtp", formAdminSMTP(db))
 	adminRequired.POST("/admin/job-settings", formJobSettings(db))
 	adminRequired.POST("/admin/security", formAdminSecuritySettings(db, config))
+	adminRequired.GET("/audit", renderAuditPage(db))
 	// Profile pages
 	authenticatedRoutes.GET("/profile/password", renderChangePasswordPage())
 	authenticatedRoutes.GET("/profile/api-key", renderAPIKeyViewPage(db))
@@ -155,6 +156,7 @@ func RunServer(config *Config, db *ent.Client) {
 	authenticatedRoutes.GET("/projects/:project_id/jobs/:job_id/run", renderRunJobView(db))
 	authenticatedRoutes.POST("/projects/:project_id/jobs/:job_id/run", formRunJob(db, *config))
 	authenticatedRoutes.GET("/projects/:project_id/jobs/:job_id/run/:history_id", renderJobHistorySingleItemView(db))
+	authenticatedRoutes.POST("/projects/:project_id/jobs/:job_id/run/:history_id/cancel", formCancelRun(db))
 	authenticatedRoutes.GET("/htmx/job/history/:history_id/output", htmxJobHistoryOutput(db))
 	authenticatedRoutes.GET("/projects/:project_id/jobs/:job_id/history", renderJobHistoryView(db))
 	adminRequired.GET("/projects/:project_id/edit", renderEditProjectPage(db))
@@ -188,6 +190,13 @@ func RunServer(config *Config, db *ent.Client) {
 	apiV1.POST("/project", apiCreateProject(db), middlewareAPIAdminRequired)
 	apiV1.DELETE("/project/:id", apiDeleteProject(db), middlewareAPIAdminRequired)
 	apiV1.PUT("/project/:id", apiUpdateProject(db), middlewareAPIAdminRequired)
+	// Job and run API, open to every member of the job's project
+	apiV1.GET("/project/:id/job", apiGetProjectJobs(db))
+	apiV1.GET("/job/:id", apiGetJob(db))
+	apiV1.POST("/job/:id/run", apiRunJob(db, *config))
+	apiV1.GET("/job/:id/run", apiGetJobRuns(db, *config))
+	apiV1.GET("/run/:id", apiGetRun(db, *config))
+	apiV1.POST("/run/:id/cancel", apiCancelRun(db, *config))
 	// Configure SSO
 	key := authC.SessionKey
 	if err := os.MkdirAll(ssoSessionDir, 0700); err != nil {
@@ -246,6 +255,7 @@ func registerRenderer(e *echo.Echo, config Config) {
 			"duration":     friendlyDuration,
 			"ago":          humanize.Time,
 			"clock":        friendlyClock,
+			"timestamp":    func(t time.Time) string { return t.Format("2006-01-02 15:04:05") },
 		}).ParseFS(web.Assets, "templates/*.tmpl")),
 	}
 	e.Renderer = &renderer

@@ -4,7 +4,9 @@ package ent
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"time"
 
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
@@ -18,6 +20,174 @@ type AuditCreate struct {
 	hooks    []Hook
 }
 
+// SetCreatedAt sets the "created_at" field.
+func (_c *AuditCreate) SetCreatedAt(v time.Time) *AuditCreate {
+	_c.mutation.SetCreatedAt(v)
+	return _c
+}
+
+// SetNillableCreatedAt sets the "created_at" field if the given value is not nil.
+func (_c *AuditCreate) SetNillableCreatedAt(v *time.Time) *AuditCreate {
+	if v != nil {
+		_c.SetCreatedAt(*v)
+	}
+	return _c
+}
+
+// SetActorEmail sets the "actor_email" field.
+func (_c *AuditCreate) SetActorEmail(v string) *AuditCreate {
+	_c.mutation.SetActorEmail(v)
+	return _c
+}
+
+// SetNillableActorEmail sets the "actor_email" field if the given value is not nil.
+func (_c *AuditCreate) SetNillableActorEmail(v *string) *AuditCreate {
+	if v != nil {
+		_c.SetActorEmail(*v)
+	}
+	return _c
+}
+
+// SetActorID sets the "actor_id" field.
+func (_c *AuditCreate) SetActorID(v int) *AuditCreate {
+	_c.mutation.SetActorID(v)
+	return _c
+}
+
+// SetNillableActorID sets the "actor_id" field if the given value is not nil.
+func (_c *AuditCreate) SetNillableActorID(v *int) *AuditCreate {
+	if v != nil {
+		_c.SetActorID(*v)
+	}
+	return _c
+}
+
+// SetSource sets the "source" field.
+func (_c *AuditCreate) SetSource(v string) *AuditCreate {
+	_c.mutation.SetSource(v)
+	return _c
+}
+
+// SetNillableSource sets the "source" field if the given value is not nil.
+func (_c *AuditCreate) SetNillableSource(v *string) *AuditCreate {
+	if v != nil {
+		_c.SetSource(*v)
+	}
+	return _c
+}
+
+// SetAction sets the "action" field.
+func (_c *AuditCreate) SetAction(v string) *AuditCreate {
+	_c.mutation.SetAction(v)
+	return _c
+}
+
+// SetNillableAction sets the "action" field if the given value is not nil.
+func (_c *AuditCreate) SetNillableAction(v *string) *AuditCreate {
+	if v != nil {
+		_c.SetAction(*v)
+	}
+	return _c
+}
+
+// SetTargetType sets the "target_type" field.
+func (_c *AuditCreate) SetTargetType(v string) *AuditCreate {
+	_c.mutation.SetTargetType(v)
+	return _c
+}
+
+// SetNillableTargetType sets the "target_type" field if the given value is not nil.
+func (_c *AuditCreate) SetNillableTargetType(v *string) *AuditCreate {
+	if v != nil {
+		_c.SetTargetType(*v)
+	}
+	return _c
+}
+
+// SetTargetID sets the "target_id" field.
+func (_c *AuditCreate) SetTargetID(v int) *AuditCreate {
+	_c.mutation.SetTargetID(v)
+	return _c
+}
+
+// SetNillableTargetID sets the "target_id" field if the given value is not nil.
+func (_c *AuditCreate) SetNillableTargetID(v *int) *AuditCreate {
+	if v != nil {
+		_c.SetTargetID(*v)
+	}
+	return _c
+}
+
+// SetTargetName sets the "target_name" field.
+func (_c *AuditCreate) SetTargetName(v string) *AuditCreate {
+	_c.mutation.SetTargetName(v)
+	return _c
+}
+
+// SetNillableTargetName sets the "target_name" field if the given value is not nil.
+func (_c *AuditCreate) SetNillableTargetName(v *string) *AuditCreate {
+	if v != nil {
+		_c.SetTargetName(*v)
+	}
+	return _c
+}
+
+// SetProjectID sets the "project_id" field.
+func (_c *AuditCreate) SetProjectID(v int) *AuditCreate {
+	_c.mutation.SetProjectID(v)
+	return _c
+}
+
+// SetNillableProjectID sets the "project_id" field if the given value is not nil.
+func (_c *AuditCreate) SetNillableProjectID(v *int) *AuditCreate {
+	if v != nil {
+		_c.SetProjectID(*v)
+	}
+	return _c
+}
+
+// SetProjectName sets the "project_name" field.
+func (_c *AuditCreate) SetProjectName(v string) *AuditCreate {
+	_c.mutation.SetProjectName(v)
+	return _c
+}
+
+// SetNillableProjectName sets the "project_name" field if the given value is not nil.
+func (_c *AuditCreate) SetNillableProjectName(v *string) *AuditCreate {
+	if v != nil {
+		_c.SetProjectName(*v)
+	}
+	return _c
+}
+
+// SetDetails sets the "details" field.
+func (_c *AuditCreate) SetDetails(v string) *AuditCreate {
+	_c.mutation.SetDetails(v)
+	return _c
+}
+
+// SetNillableDetails sets the "details" field if the given value is not nil.
+func (_c *AuditCreate) SetNillableDetails(v *string) *AuditCreate {
+	if v != nil {
+		_c.SetDetails(*v)
+	}
+	return _c
+}
+
+// SetIPAddress sets the "ip_address" field.
+func (_c *AuditCreate) SetIPAddress(v string) *AuditCreate {
+	_c.mutation.SetIPAddress(v)
+	return _c
+}
+
+// SetNillableIPAddress sets the "ip_address" field if the given value is not nil.
+func (_c *AuditCreate) SetNillableIPAddress(v *string) *AuditCreate {
+	if v != nil {
+		_c.SetIPAddress(*v)
+	}
+	return _c
+}
+
 // Mutation returns the AuditMutation object of the builder.
 func (_c *AuditCreate) Mutation() *AuditMutation {
 	return _c.mutation
@@ -25,6 +195,7 @@ func (_c *AuditCreate) Mutation() *AuditMutation {
 
 // Save creates the Audit in the database.
 func (_c *AuditCreate) Save(ctx context.Context) (*Audit, error) {
+	_c.defaults()
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -50,8 +221,96 @@ func (_c *AuditCreate) ExecX(ctx context.Context) {
 	}
 }
 
+// defaults sets the default values of the builder before save.
+func (_c *AuditCreate) defaults() {
+	if _, ok := _c.mutation.CreatedAt(); !ok {
+		v := audit.DefaultCreatedAt()
+		_c.mutation.SetCreatedAt(v)
+	}
+	if _, ok := _c.mutation.ActorEmail(); !ok {
+		v := audit.DefaultActorEmail
+		_c.mutation.SetActorEmail(v)
+	}
+	if _, ok := _c.mutation.ActorID(); !ok {
+		v := audit.DefaultActorID
+		_c.mutation.SetActorID(v)
+	}
+	if _, ok := _c.mutation.Source(); !ok {
+		v := audit.DefaultSource
+		_c.mutation.SetSource(v)
+	}
+	if _, ok := _c.mutation.Action(); !ok {
+		v := audit.DefaultAction
+		_c.mutation.SetAction(v)
+	}
+	if _, ok := _c.mutation.TargetType(); !ok {
+		v := audit.DefaultTargetType
+		_c.mutation.SetTargetType(v)
+	}
+	if _, ok := _c.mutation.TargetID(); !ok {
+		v := audit.DefaultTargetID
+		_c.mutation.SetTargetID(v)
+	}
+	if _, ok := _c.mutation.TargetName(); !ok {
+		v := audit.DefaultTargetName
+		_c.mutation.SetTargetName(v)
+	}
+	if _, ok := _c.mutation.ProjectID(); !ok {
+		v := audit.DefaultProjectID
+		_c.mutation.SetProjectID(v)
+	}
+	if _, ok := _c.mutation.ProjectName(); !ok {
+		v := audit.DefaultProjectName
+		_c.mutation.SetProjectName(v)
+	}
+	if _, ok := _c.mutation.Details(); !ok {
+		v := audit.DefaultDetails
+		_c.mutation.SetDetails(v)
+	}
+	if _, ok := _c.mutation.IPAddress(); !ok {
+		v := audit.DefaultIPAddress
+		_c.mutation.SetIPAddress(v)
+	}
+}
+
 // check runs all checks and user-defined validators on the builder.
 func (_c *AuditCreate) check() error {
+	if _, ok := _c.mutation.CreatedAt(); !ok {
+		return &ValidationError{Name: "created_at", err: errors.New(`ent: missing required field "Audit.created_at"`)}
+	}
+	if _, ok := _c.mutation.ActorEmail(); !ok {
+		return &ValidationError{Name: "actor_email", err: errors.New(`ent: missing required field "Audit.actor_email"`)}
+	}
+	if _, ok := _c.mutation.ActorID(); !ok {
+		return &ValidationError{Name: "actor_id", err: errors.New(`ent: missing required field "Audit.actor_id"`)}
+	}
+	if _, ok := _c.mutation.Source(); !ok {
+		return &ValidationError{Name: "source", err: errors.New(`ent: missing required field "Audit.source"`)}
+	}
+	if _, ok := _c.mutation.Action(); !ok {
+		return &ValidationError{Name: "action", err: errors.New(`ent: missing required field "Audit.action"`)}
+	}
+	if _, ok := _c.mutation.TargetType(); !ok {
+		return &ValidationError{Name: "target_type", err: errors.New(`ent: missing required field "Audit.target_type"`)}
+	}
+	if _, ok := _c.mutation.TargetID(); !ok {
+		return &ValidationError{Name: "target_id", err: errors.New(`ent: missing required field "Audit.target_id"`)}
+	}
+	if _, ok := _c.mutation.TargetName(); !ok {
+		return &ValidationError{Name: "target_name", err: errors.New(`ent: missing required field "Audit.target_name"`)}
+	}
+	if _, ok := _c.mutation.ProjectID(); !ok {
+		return &ValidationError{Name: "project_id", err: errors.New(`ent: missing required field "Audit.project_id"`)}
+	}
+	if _, ok := _c.mutation.ProjectName(); !ok {
+		return &ValidationError{Name: "project_name", err: errors.New(`ent: missing required field "Audit.project_name"`)}
+	}
+	if _, ok := _c.mutation.Details(); !ok {
+		return &ValidationError{Name: "details", err: errors.New(`ent: missing required field "Audit.details"`)}
+	}
+	if _, ok := _c.mutation.IPAddress(); !ok {
+		return &ValidationError{Name: "ip_address", err: errors.New(`ent: missing required field "Audit.ip_address"`)}
+	}
 	return nil
 }
 
@@ -78,6 +337,54 @@ func (_c *AuditCreate) createSpec() (*Audit, *sqlgraph.CreateSpec) {
 		_node = &Audit{config: _c.config}
 		_spec = sqlgraph.NewCreateSpec(audit.Table, sqlgraph.NewFieldSpec(audit.FieldID, field.TypeInt))
 	)
+	if value, ok := _c.mutation.CreatedAt(); ok {
+		_spec.SetField(audit.FieldCreatedAt, field.TypeTime, value)
+		_node.CreatedAt = value
+	}
+	if value, ok := _c.mutation.ActorEmail(); ok {
+		_spec.SetField(audit.FieldActorEmail, field.TypeString, value)
+		_node.ActorEmail = value
+	}
+	if value, ok := _c.mutation.ActorID(); ok {
+		_spec.SetField(audit.FieldActorID, field.TypeInt, value)
+		_node.ActorID = value
+	}
+	if value, ok := _c.mutation.Source(); ok {
+		_spec.SetField(audit.FieldSource, field.TypeString, value)
+		_node.Source = value
+	}
+	if value, ok := _c.mutation.Action(); ok {
+		_spec.SetField(audit.FieldAction, field.TypeString, value)
+		_node.Action = value
+	}
+	if value, ok := _c.mutation.TargetType(); ok {
+		_spec.SetField(audit.FieldTargetType, field.TypeString, value)
+		_node.TargetType = value
+	}
+	if value, ok := _c.mutation.TargetID(); ok {
+		_spec.SetField(audit.FieldTargetID, field.TypeInt, value)
+		_node.TargetID = value
+	}
+	if value, ok := _c.mutation.TargetName(); ok {
+		_spec.SetField(audit.FieldTargetName, field.TypeString, value)
+		_node.TargetName = value
+	}
+	if value, ok := _c.mutation.ProjectID(); ok {
+		_spec.SetField(audit.FieldProjectID, field.TypeInt, value)
+		_node.ProjectID = value
+	}
+	if value, ok := _c.mutation.ProjectName(); ok {
+		_spec.SetField(audit.FieldProjectName, field.TypeString, value)
+		_node.ProjectName = value
+	}
+	if value, ok := _c.mutation.Details(); ok {
+		_spec.SetField(audit.FieldDetails, field.TypeString, value)
+		_node.Details = value
+	}
+	if value, ok := _c.mutation.IPAddress(); ok {
+		_spec.SetField(audit.FieldIPAddress, field.TypeString, value)
+		_node.IPAddress = value
+	}
 	return _node, _spec
 }
 
@@ -99,6 +406,7 @@ func (_c *AuditCreateBulk) Save(ctx context.Context) ([]*Audit, error) {
 	for i := range _c.builders {
 		func(i int, root context.Context) {
 			builder := _c.builders[i]
+			builder.defaults()
 			var mut Mutator = MutateFunc(func(ctx context.Context, m Mutation) (Value, error) {
 				mutation, ok := m.(*AuditMutation)
 				if !ok {
