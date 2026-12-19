@@ -19,16 +19,12 @@
 {{ template "favicon" . }}
 {{ end }}
 
-{{ define "brand-mark" }}
-<svg class="brand-mark" width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><rect x="1" y="1" width="24" height="24" rx="7" fill="currentColor"></rect><path d="M9 7v12M17 7v12M9 13h8" stroke="var(--jn-bg)" stroke-width="2.4" stroke-linecap="round"></path></svg>
-{{ end }}
-
 {{ define "shell-start" }}
 {{ $p := .CurrentPath }}
 <div class="app-shell">
     <aside class="app-sidebar">
         <div class="app-sidebar-top">
-            <a class="app-brand" href="/">{{ template "brand-mark" . }}<span>{{ .BrandName }}</span></a>
+            <a class="app-brand" href="/"><span>{{ .BrandName }}</span></a>
             <button class="app-nav-toggle" type="button" data-bs-toggle="collapse" data-bs-target="#appNav" aria-controls="appNav" aria-expanded="false" aria-label="Toggle navigation">
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"></path></svg>
             </button>
