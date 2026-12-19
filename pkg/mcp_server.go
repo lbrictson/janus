@@ -114,6 +114,26 @@ func middlewareMCPAuth(db *ent.Client, config Config) echo.MiddlewareFunc {
 // mcpHandler serves the MCP endpoint. It keeps no sessions: every request stands on its
 // own and is answered by a server built for the caller the request authenticated as, so
 // one caller's tools can never be reached with another's credentials.
+// defaultMCPMaxRequestMB is used when the configuration does not say
+const defaultMCPMaxRequestMB = 64
+
+// mcpMaxRequestBytes is the largest request body /mcp reads. The SDK's own default is 4 MiB,
+// too little for a run_job call that carries a file. Only authenticated callers get this
+// far, the token or key is checked before any of the body is read.
+func mcpMaxRequestBytes(config Config) int64 {
+	mb := config.MCPMaxRequestMB
+	if mb <= 0 {
+		mb = defaultMCPMaxRequestMB
+	}
+	return int64(mb) << 20
+}
+
+// mcpMaxFileBytes is about the largest file that fits in a request once it is base64 and
+// wrapped in the tool call, for telling an agent what it can send
+func mcpMaxFileBytes(config Config) int64 {
+	return mcpMaxRequestBytes(config)/4*3 - 64*1024
+}
+
 func mcpHandler(db *ent.Client, config Config) echo.HandlerFunc {
 	schemas := mcp.NewSchemaCache()
 	handler := mcp.NewStreamableHTTPHandler(func(r *http.Request) *mcp.Server {
@@ -130,6 +150,7 @@ func mcpHandler(db *ent.Client, config Config) echo.HandlerFunc {
 		// That is exactly what a reverse proxy on the same machine looks like, and nothing here
 		// trusts the network: every request has to carry a token or key of its own.
 		DisableLocalhostProtection: true,
+		MaxRequestBodyBytes:        mcpMaxRequestBytes(config),
 	})
 	return echo.WrapHandler(handler)
 }
@@ -137,6 +158,7 @@ func mcpHandler(db *ent.Client, config Config) echo.HandlerFunc {
 const mcpInstructions = `Janus runs jobs: scripts that people have written, grouped into projects. ` +
 	`Use list_projects and list_jobs to find a job, and get_job to see the arguments it takes before running it. ` +
 	`run_job starts a run and waits a short while for it to finish. If the run is still going, call get_run with its id to follow it. ` +
+	`A job whose requires_file_upload is true takes a file with every run: send its bytes base64 encoded in run_job's file_base64, and the script reads it as ./file. ` +
 	`A run's output is whatever the script printed. ` +
 	`You act as the signed in user and can only see the projects they are a member of. ` +
 	`Creating, changing and deleting jobs needs the edit permission on the project, which list_projects reports as can_edit. ` +

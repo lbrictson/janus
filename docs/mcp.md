@@ -42,11 +42,11 @@ claude mcp add --transport http janus https://your-janus-instance/mcp --header "
 | `list_projects` | Lists the projects you are a member of                                     | Everyone              |
 | `list_jobs`     | Lists the jobs in a project, with their arguments                          | Members of the project |
 | `get_job`       | Shows one job.  Includes the script if you can edit the project            | Members of the project |
-| `run_job`       | Starts a run and waits up to 45 seconds for it to finish                   | Members of the project |
+| `run_job`       | Starts a run, with a file if the job needs one, and waits up to 45 seconds | Members of the project |
 | `get_run`       | Shows a run with its output, optionally waiting for it to finish           | Members of the project |
 | `list_runs`     | Lists a job's recent runs                                                  | Members of the project |
 | `cancel_run`    | Stops a run in progress                                                    | Members of the project |
-| `create_job`    | Creates a job: script, arguments, timeout and schedule                     | Editors of the project |
+| `create_job`    | Creates a job: script, arguments, timeout, schedule and whether it needs a file | Editors of the project |
 | `update_job`    | Changes a job.  Only what the assistant names is changed                   | Editors of the project |
 | `delete_job`    | Deletes a job with its run history, versions, schedule and webhooks        | Editors of the project |
 
@@ -54,10 +54,11 @@ Things to know:
 
 - A job, run or project you are not a member of is reported as not found.
 - A long output is cut to its last 100,000 characters, the run's page in the web UI has all of it.
-- A job that [needs a file](understanding-jobs/advanced-settings.md) cannot be run by an assistant.  Use the web UI or the
-  [REST API](api.md#jobs-that-need-a-file).
+- A job that [needs a file](understanding-jobs/advanced-settings.md) can be run by an assistant.  It sends the file
+  inside the tool call, base64 encoded, and the script finds it as `./file` like any other upload.  See
+  [Files and request size](#files-and-request-size) for how large a file can be.
 - Jobs are created without notifications.  Add them from the job's edit page.  Changing a job leaves its notifications
-  and its file setting as they are.
+  as they are.
 - Every change to a job is kept as a [version](understanding-jobs/versioning.md), with your name on it, that you can
   restore from the web UI.
 - The hidden default of a sensitive argument is never shown to an assistant, and stays as it is when the assistant
@@ -66,6 +67,22 @@ Things to know:
 
 Deleting a job cannot be undone.  Assistants are told to check with you first, and most will ask you to approve the
 tool call, but the decision to allow it is yours.
+
+## Files and request size
+
+A file an assistant sends with a run travels inside the request as base64, which makes it a third larger than the file
+itself.  Janus reads requests to `/mcp` of up to 64 MB, enough for a file of about 47 MB.  Set
+`JANUS_MCP_MAX_REQUEST_MB` to allow more or less.  A larger request is answered with `413 Request Entity Too Large`.
+
+A request is held in memory while it is handled, a few times over for one that carries a file, so raise the limit with
+the server's memory in mind.  Only requests with a valid token or API key are read at all.
+
+If Janus is behind a reverse proxy, the proxy has a limit of its own and it is usually far lower.  nginx stops at 1 MB
+unless `client_max_body_size` says otherwise.
+
+An assistant writes a file out one piece at a time, so in practice it sends small files: a list, a config file, a CSV
+of a few thousand rows.  For large files use the web UI or the [REST API](api.md#jobs-that-need-a-file), which take the
+file as it is.
 
 ## Seeing and removing access
 

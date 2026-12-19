@@ -113,6 +113,7 @@ Key configuration is done through environment variables (all prefixed with `JANU
 - `JANUS_METRICS_PORT` - Prometheus metrics port (default: 8081)
 - `JANUS_SMTP_SKIP_TLS_VERIFY` - Skip certificate checks for the SMTP server, for self-signed certificates (default: false)
 - `JANUS_DISABLE_MCP` - Turn off the MCP endpoint and the OAuth endpoints its clients sign in through (default: false)
+- `JANUS_MCP_MAX_REQUEST_MB` - Largest request `/mcp` reads, in megabytes; `run_job` carries a job's file inside the request as base64 (default: 64)
 
 ## Project Structure
 

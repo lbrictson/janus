@@ -2,6 +2,7 @@ package pkg
 
 import (
 	"context"
+	"encoding/base64"
 	"errors"
 	"fmt"
 	"regexp"
@@ -65,7 +66,8 @@ func addMCPTools(server *mcp.Server, t *mcpTools) {
 	mcp.AddTool(server, &mcp.Tool{
 		Name: "run_job",
 		Description: "Start a run of a job and wait briefly for it to finish. Give a value for every argument that has no default. " +
-			"If the status is still running when this returns, call get_run with the run's id to follow it.",
+			"If the status is still running when this returns, call get_run with the run's id to follow it. " +
+			"A job where requires_file_upload is true also needs the file, base64 encoded in file_base64.",
 		Annotations: &mcp.ToolAnnotations{Title: "Run job"},
 	}, t.runJob)
 	mcp.AddTool(server, &mcp.Tool{
@@ -283,6 +285,29 @@ type mcpRunJobInput struct {
 	JobID       int               `json:"job_id" jsonschema:"id of the job to run"`
 	Arguments   map[string]string `json:"arguments,omitempty" jsonschema:"values for the job's arguments, by argument name. An argument left out takes its default."`
 	WaitSeconds *int              `json:"wait_seconds,omitempty" jsonschema:"how long to wait for the run to finish before returning, 0 to 45, 15 if left out"`
+	FileBase64  *string           `json:"file_base64,omitempty" jsonschema:"the file for a job where requires_file_upload is true: its bytes in standard base64. The script finds it as ./file. Leave out for any other job."`
+}
+
+// decodeRunFile reads the file an agent sent with a run. Line breaks and spaces are
+// ignored, and the URL-safe alphabet and missing padding are accepted, since encoders differ.
+func decodeRunFile(encoded string) ([]byte, error) {
+	cleaned := strings.Map(func(r rune) rune {
+		switch r {
+		case ' ', '\t', '\r', '\n':
+			return -1
+		case '-':
+			return '+'
+		case '_':
+			return '/'
+		}
+		return r
+	}, encoded)
+	file, err := base64.RawStdEncoding.DecodeString(strings.TrimRight(cleaned, "="))
+	if err != nil {
+		return nil, errors.New("file_base64 is not valid base64. Send the file's bytes base64 encoded, with nothing before or after")
+	}
+	// Never nil: a file that was sent and is empty is still written for the script
+	return append([]byte{}, file...), nil
 }
 
 func (t *mcpTools) runJob(ctx context.Context, _ *mcp.CallToolRequest, in mcpRunJobInput) (*mcp.CallToolResult, mcpRun, error) {
@@ -294,8 +319,19 @@ func (t *mcpTools) runJob(ctx context.Context, _ *mcp.CallToolRequest, in mcpRun
 	if err != nil {
 		return nil, mcpRun{}, err
 	}
-	if j.RequiresFileUpload {
-		return nil, mcpRun{}, errors.New("this job needs a file uploaded with every run, which cannot be done from here. Run it from the web UI or the REST API")
+	// The same rule as the REST API: a job that needs a file gets one with every run, and
+	// a file for a job that takes none is a mistake worth pointing out. An empty value for
+	// a job that takes none is only an agent filling in every field.
+	var file []byte
+	switch {
+	case j.RequiresFileUpload && in.FileBase64 == nil:
+		return nil, mcpRun{}, fmt.Errorf("this job needs a file with every run: send its bytes base64 encoded in file_base64, up to about %d MB", mcpMaxFileBytes(t.config)>>20)
+	case j.RequiresFileUpload:
+		if file, err = decodeRunFile(*in.FileBase64); err != nil {
+			return nil, mcpRun{}, err
+		}
+	case in.FileBase64 != nil && *in.FileBase64 != "":
+		return nil, mcpRun{}, errors.New("this job does not take a file, leave file_base64 out")
 	}
 	args, err := resolveRunArguments(j.Arguments, in.Arguments)
 	if err != nil {
@@ -306,11 +342,16 @@ func (t *mcpTools) runJob(ctx context.Context, _ *mcp.CallToolRequest, in mcpRun
 		ActorEmail: t.caller.Email,
 		ActorID:    t.caller.UserID,
 		Arguments:  args,
+		File:       file,
 	})
 	if err != nil {
 		return nil, mcpRun{}, errors.New("failed to start run")
 	}
-	t.audit(auditEntry{Action: "job.run", TargetType: "job", TargetID: j.ID, TargetName: j.Name, Project: j.Edges.Project, Details: fmt.Sprintf("Started run #%d", history.ID)})
+	details := fmt.Sprintf("Started run #%d", history.ID)
+	if file != nil {
+		details += fmt.Sprintf(" with a file of %d bytes", len(file))
+	}
+	t.audit(auditEntry{Action: "job.run", TargetType: "job", TargetID: j.ID, TargetName: j.Name, Project: j.Edges.Project, Details: details})
 	t.waitForRun(ctx, history.ID, wait)
 	run, err := t.runWithOutput(ctx, history.ID)
 	if err != nil {
@@ -419,6 +460,7 @@ type mcpCreateJobInput struct {
 	ScheduleEnabled     bool                  `json:"schedule_enabled,omitempty" jsonschema:"turn the schedule on. Needs cron_schedule, and a default for every argument."`
 	ScheduleTimezone    string                `json:"schedule_timezone,omitempty" jsonschema:"IANA time zone the schedule is read in, such as America/Chicago. The server's time zone if left out."`
 	AllowConcurrentRuns bool                  `json:"allow_concurrent_runs,omitempty" jsonschema:"let a run start while another run of the job is in progress"`
+	RequiresFileUpload  bool                  `json:"requires_file_upload,omitempty" jsonschema:"every run of the job must be given a file, which the script finds as ./file in its working directory. A scheduled run of such a job gets no file."`
 }
 
 var argumentNamePattern = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
@@ -495,6 +537,7 @@ func (t *mcpTools) createJob(ctx context.Context, _ *mcp.CallToolRequest, in mcp
 		ScheduleEnabled:     in.ScheduleEnabled,
 		ScheduleTimezone:    strings.TrimSpace(in.ScheduleTimezone),
 		AllowConcurrentRuns: in.AllowConcurrentRuns,
+		RequiresFileUpload:  in.RequiresFileUpload,
 		Arguments:           arguments,
 		CreatedByAPI:        true,
 	}, t.caller.Email)
@@ -544,6 +587,7 @@ type mcpUpdateJobInput struct {
 	ScheduleEnabled     *bool                  `json:"schedule_enabled,omitempty" jsonschema:"turn the schedule on or off. On needs a cron_schedule, and a default for every argument."`
 	ScheduleTimezone    *string                `json:"schedule_timezone,omitempty" jsonschema:"IANA time zone the schedule is read in, empty for the server's time zone"`
 	AllowConcurrentRuns *bool                  `json:"allow_concurrent_runs,omitempty" jsonschema:"let a run start while another run of the job is in progress"`
+	RequiresFileUpload  *bool                  `json:"requires_file_upload,omitempty" jsonschema:"whether every run of the job must be given a file, which the script finds as ./file in its working directory"`
 }
 
 type mcpUpdateJobOutput struct {
@@ -581,11 +625,11 @@ func (t *mcpTools) updateJob(ctx context.Context, _ *mcp.CallToolRequest, in mcp
 		return nil, none, errors.New("you do not have permission to change jobs in this project")
 	}
 	if in.Name == nil && in.Script == nil && in.Description == nil && in.Arguments == nil && in.TimeoutSeconds == nil &&
-		in.CronSchedule == nil && in.ScheduleEnabled == nil && in.ScheduleTimezone == nil && in.AllowConcurrentRuns == nil {
+		in.CronSchedule == nil && in.ScheduleEnabled == nil && in.ScheduleTimezone == nil && in.AllowConcurrentRuns == nil && in.RequiresFileUpload == nil {
 		return nil, none, errors.New("nothing to change, give at least one field besides job_id")
 	}
-	// Start from the job as it is, so what is not mentioned (notifications and the file
-	// upload setting among it) is left alone
+	// Start from the job as it is, so what is not mentioned (notifications among it, which
+	// an agent cannot set) is left alone
 	spec := jobSpecFromJob(j)
 	if in.Name != nil {
 		spec.Name = strings.TrimSpace(*in.Name)
@@ -618,6 +662,9 @@ func (t *mcpTools) updateJob(ctx context.Context, _ *mcp.CallToolRequest, in mcp
 	}
 	if in.AllowConcurrentRuns != nil {
 		spec.AllowConcurrentRuns = *in.AllowConcurrentRuns
+	}
+	if in.RequiresFileUpload != nil {
+		spec.RequiresFileUpload = *in.RequiresFileUpload
 	}
 	if in.Arguments != nil {
 		arguments, err := jobArgumentsFromMCP(keepHiddenDefaults(*in.Arguments, j.Arguments))

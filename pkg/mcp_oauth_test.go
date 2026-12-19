@@ -1,9 +1,12 @@
 package pkg
 
 import (
+	"bytes"
 	"context"
+	"crypto/rand"
 	"crypto/sha256"
 	"encoding/base64"
+	"encoding/hex"
 	"encoding/json"
 	"io"
 	"net/http"
@@ -1178,6 +1181,164 @@ func TestMCPRunJobWaitsOnlyAsLongAsAsked(t *testing.T) {
 	}
 	if msg := callTool(t, session, "run_job", map[string]any{"job_id": needsFile.ID}, nil); !strings.Contains(msg, "needs a file") {
 		t.Errorf("running a job that needs a file: %q, want it refused", msg)
+	}
+}
+
+func TestMCPJobsThatNeedAFile(t *testing.T) {
+	env := newMCPTestEnv(t, "mcpfile")
+	ctx := context.Background()
+	plain := createTestJob(t, env.db, "plain")
+	editor := createTestUser(t, env.db, "editor@example.com", plain.Edges.Project, "Edit")
+	session := env.mcpAs(editor)
+
+	// An agent creates a job that needs a file
+	var created mcpJob
+	create := map[string]any{
+		"project_id":           plain.Edges.Project.ID,
+		"name":                 "checksum",
+		"script":               "#!/bin/bash\nwc -c < file | tr -d ' '\nsha256sum file | cut -d' ' -f1\n",
+		"requires_file_upload": true,
+	}
+	if msg := callTool(t, session, "create_job", create, &created); msg != "" {
+		t.Fatal(msg)
+	}
+	if !created.RequiresFileUpload || !env.db.Job.GetX(ctx, created.ID).RequiresFileUpload {
+		t.Fatalf("the job was created without its file requirement: %+v", created)
+	}
+	runWith := func(file any) (mcpRun, string) {
+		args := map[string]any{"job_id": created.ID, "wait_seconds": 30}
+		if file != nil {
+			args["file_base64"] = file
+		}
+		var run mcpRun
+		msg := callTool(t, session, "run_job", args, &run)
+		return run, msg
+	}
+	wantOutput := func(file []byte) string {
+		sum := sha256.Sum256(file)
+		return strconv.Itoa(len(file)) + "\n" + hex.EncodeToString(sum[:])
+	}
+
+	// Every byte value arrives as it was sent
+	small := make([]byte, 0, 512)
+	for i := 0; i < 512; i++ {
+		small = append(small, byte(i))
+	}
+	run, msg := runWith(base64.StdEncoding.EncodeToString(small))
+	if msg != "" || run.Status != "success" || *run.Output != wantOutput(small) {
+		t.Fatalf("run with a small file: %q %+v, want output %q", msg, run, wantOutput(small))
+	}
+	entry := env.db.Audit.Query().Where(audit.ActionEQ("job.run")).OnlyX(ctx)
+	if !strings.Contains(entry.Details, "with a file of 512 bytes") {
+		t.Errorf("audit details = %q, want the size of the file", entry.Details)
+	}
+	// Encoders differ: the URL-safe alphabet, no padding and line breaks are all read
+	odd := strings.TrimRight(base64.URLEncoding.EncodeToString(small[:254]), "=")
+	run, msg = runWith(odd[:40] + "\n" + odd[40:])
+	if msg != "" || *run.Output != wantOutput(small[:254]) {
+		t.Errorf("run with URL-safe base64 broken over lines: %q %+v", msg, run.Output)
+	}
+	// A request well past the SDK's own 4 MiB limit
+	large := make([]byte, 6<<20)
+	if _, err := rand.Read(large); err != nil {
+		t.Fatal(err)
+	}
+	run, msg = runWith(base64.StdEncoding.EncodeToString(large))
+	if msg != "" || run.Status != "success" || *run.Output != wantOutput(large) {
+		t.Fatalf("run with a 6 MB file: %q status %q output %v", msg, run.Status, run.Output)
+	}
+	// An empty file is still a file
+	if run, msg = runWith(""); msg != "" || *run.Output != wantOutput(nil) {
+		t.Errorf("run with an empty file: %q %+v", msg, run.Output)
+	}
+
+	runs := env.db.JobHistory.Query().CountX(ctx)
+	if _, msg = runWith(nil); !strings.Contains(msg, "file_base64") {
+		t.Errorf("run without the file: %q, want to be told to send file_base64", msg)
+	}
+	if _, msg = runWith("not base64 at all!"); !strings.Contains(msg, "not valid base64") {
+		t.Errorf("run with a bad file: %q, want it refused", msg)
+	}
+	if msg = callTool(t, session, "run_job", map[string]any{"job_id": plain.ID, "file_base64": "aGk="}, nil); !strings.Contains(msg, "does not take a file") {
+		t.Errorf("a file for a job that takes none: %q, want it refused", msg)
+	}
+	if now := env.db.JobHistory.Query().CountX(ctx); now != runs {
+		t.Errorf("%d runs were started by refused calls", now-runs)
+	}
+	if msg = callTool(t, session, "run_job", map[string]any{"job_id": plain.ID, "file_base64": ""}, nil); msg != "" {
+		t.Errorf("an empty file_base64 for a job that takes no file should be ignored: %q", msg)
+	}
+
+	// An agent can change the script of such a job without losing the requirement, and
+	// can take the requirement away
+	var updated mcpUpdateJobOutput
+	if msg = callTool(t, session, "update_job", map[string]any{"job_id": created.ID, "script": "#!/bin/bash\ncat file\n"}, &updated); msg != "" || !updated.RequiresFileUpload {
+		t.Fatalf("changing the script: %q requires_file_upload = %v, want it kept", msg, updated.RequiresFileUpload)
+	}
+	if run, msg = runWith(base64.StdEncoding.EncodeToString([]byte("hello from a file"))); msg != "" || *run.Output != "hello from a file" {
+		t.Errorf("run after the change: %q %+v", msg, run.Output)
+	}
+	if msg = callTool(t, session, "update_job", map[string]any{"job_id": created.ID, "requires_file_upload": false, "script": "#!/bin/bash\necho no file\n"}, &updated); msg != "" || updated.RequiresFileUpload || updated.Changes != "Changed script, run settings" {
+		t.Fatalf("removing the requirement: %q %+v", msg, updated)
+	}
+	if run, msg = runWith(nil); msg != "" || *run.Output != "no file" {
+		t.Errorf("run without a file once none is needed: %q %+v", msg, run.Output)
+	}
+	if msg = callTool(t, session, "update_job", map[string]any{"job_id": plain.ID, "requires_file_upload": true}, &updated); msg != "" || !env.db.Job.GetX(ctx, plain.ID).RequiresFileUpload {
+		t.Errorf("adding the requirement to a job: %q", msg)
+	}
+}
+
+func TestMCPRequestSizeLimit(t *testing.T) {
+	if got := mcpMaxRequestBytes(Config{}); got != 64<<20 {
+		t.Errorf("limit with nothing configured = %d, want 64 MiB", got)
+	}
+	if got := mcpMaxRequestBytes(Config{MCPMaxRequestMB: 200}); got != 200<<20 {
+		t.Errorf("limit configured as 200 = %d", got)
+	}
+	if got := mcpMaxFileBytes(Config{}); got < 45<<20 || base64.StdEncoding.EncodedLen(int(got)) >= 64<<20 {
+		t.Errorf("largest file = %d, want at least 45 MB and to fit in the request once encoded", got)
+	}
+
+	// A server with a 1 MB limit
+	env := newMCPTestEnv(t, "mcplimit")
+	j := createTestJob(t, env.db, "any")
+	u := createTestUser(t, env.db, "member@example.com", j.Edges.Project, "View")
+	if err := reloadAPIKeys(env.db); err != nil {
+		t.Fatal(err)
+	}
+	config := Config{ServerURL: env.config.ServerURL, MCPMaxRequestMB: 1}
+	e := echo.New()
+	e.Any("/mcp", mcpHandler(env.db, config), middlewareMCPAuth(env.db, config))
+	srv := httptest.NewServer(e)
+	t.Cleanup(srv.Close)
+	post := func(body []byte, key string) int {
+		req, _ := http.NewRequest(http.MethodPost, srv.URL+"/mcp", bytes.NewReader(body))
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("Accept", "application/json, text/event-stream")
+		if key != "" {
+			req.Header.Set("X-API-Key", key)
+		}
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		io.Copy(io.Discard, resp.Body)
+		return resp.StatusCode
+	}
+	call := func(padding int) []byte {
+		return []byte(`{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"list_projects","arguments":{},"_meta":{"pad":"` + strings.Repeat("a", padding) + `"}}}`)
+	}
+	if status := post(call(512<<10), u.APIKey); status != http.StatusOK {
+		t.Errorf("a request under the limit: status = %d, want 200", status)
+	}
+	if status := post(call(2<<20), u.APIKey); status != http.StatusRequestEntityTooLarge {
+		t.Errorf("a request over the limit: status = %d, want 413", status)
+	}
+	// Whoever has no key or token is turned away before any of the body is looked at
+	if status := post(call(2<<20), ""); status != http.StatusUnauthorized {
+		t.Errorf("a large request without credentials: status = %d, want 401", status)
 	}
 }
 
